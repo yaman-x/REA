@@ -1,0 +1,757 @@
+// Workforce management platform — data model
+// PostgreSQL. Enum-like columns store strings; canonical values live in
+// src/lib/domain.ts.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  timezone  String   @default("America/New_York")
+  createdAt DateTime @default(now())
+
+  locations        Location[]
+  departments      Department[]
+  positions        Position[]
+  employees        Employee[]
+  users            User[]
+  schedules        Schedule[]
+  shifts           Shift[]
+  timeOffTypes     TimeOffType[]
+  timeOffRequests  TimeOffRequest[]
+  swapRequests     ShiftSwapRequest[]
+  notifications    Notification[]
+  announcements    Announcement[]
+  attendance       AttendanceRecord[]
+  schedulingPolicy SchedulingPolicy?
+  attendancePolicy AttendancePolicy?
+  breakTypes       BreakType[]
+  corrections      AttendanceCorrection[]
+  payPeriods       PayPeriod[]
+  overtimePolicies OvertimePolicy[]
+  timesheetEntries TimesheetEntry[]
+  timesheetAudit   TimesheetAuditLog[]
+}
+
+/// Organization-level rules that decide how availability and approved time off
+/// constrain shift assignments. One row per organization; created on demand.
+model SchedulingPolicy {
+  id                      String       @id @default(cuid())
+  organizationId          String       @unique
+  organization            Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  availabilityEnforcement String       @default("STRICT") // STRICT | WARN | OFF
+  allowOverride           Boolean      @default(true)
+  requireOverrideNote     Boolean      @default(true)
+  timeOffBlocksAssignment Boolean      @default(true)
+  minimumStaffPerDay      Int          @default(2)
+  // Swap validation. 0 disables the rule.
+  minimumRestMinutes      Int          @default(600)
+  maxWeeklyMinutes        Int          @default(0)
+  updatedAt               DateTime     @updatedAt
+}
+
+model Location {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  address        String?
+  timezone       String
+  createdAt      DateTime     @default(now())
+
+  employees     Employee[]
+  assignments   EmployeeLocation[]
+  shifts        Shift[]
+  schedules     Schedule[]
+  announcements Announcement[]
+  attendance    AttendanceRecord[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model Department {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  createdAt      DateTime     @default(now())
+
+  employees Employee[]
+  shifts    Shift[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model Position {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  color          String       @default("#6366f1")
+  createdAt      DateTime     @default(now())
+
+  employees Employee[]
+  shifts    Shift[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model User {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String       @unique
+  passwordHash   String
+  name           String
+  role           String       @default("EMPLOYEE") // EMPLOYEE | MANAGER | ADMIN
+  createdAt      DateTime     @default(now())
+  lastLoginAt    DateTime?
+
+  employee Employee?
+  sessions Session[]
+
+  notificationPreferences NotificationPreference[]
+  notificationDedupKeys   NotificationDedupKey[]
+  announcementsAuthored   Announcement[]           @relation("AnnouncementAuthor")
+
+  @@index([organizationId])
+}
+
+model Employee {
+  id                String       @id @default(cuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId            String?      @unique
+  user              User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  employeeCode      String
+  firstName         String
+  lastName          String
+  email             String?
+  phone             String?
+  avatarUrl         String?
+  hireDate          DateTime?
+  employmentType    String       @default("PART_TIME") // FULL_TIME | PART_TIME | CONTRACT | TEMPORARY
+  status            String       @default("ACTIVE") // ACTIVE | ON_LEAVE | TERMINATED
+  displayTimezone   String?
+  primaryLocationId String?
+  primaryLocation   Location?    @relation(fields: [primaryLocationId], references: [id], onDelete: SetNull)
+  departmentId      String?
+  department        Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  positionId        String?
+  position          Position?    @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  managerId         String?
+  manager           Employee?    @relation("EmployeeManager", fields: [managerId], references: [id], onDelete: SetNull)
+  reports           Employee[]   @relation("EmployeeManager")
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  locations              EmployeeLocation[]
+  shifts                 Shift[]
+  availability           Availability[]
+  availabilityExceptions AvailabilityException[]
+  timeOffRequests        TimeOffRequest[]
+  swapRequestsMade       ShiftSwapRequest[]      @relation("SwapRequester")
+  swapRequestsTargeted   ShiftSwapRequest[]      @relation("SwapReplacement")
+  notifications          Notification[]
+  attendance             AttendanceRecord[]
+  attendanceCorrections  AttendanceCorrection[]
+  timesheetEntries       TimesheetEntry[]
+
+  @@unique([organizationId, employeeCode])
+  @@index([organizationId, status])
+  @@index([primaryLocationId])
+}
+
+model EmployeeLocation {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  isPrimary  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@unique([employeeId, locationId])
+  @@index([locationId])
+}
+
+model Schedule {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  locationId     String
+  location       Location     @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  weekStart      DateTime // Monday 00:00 in the location's business-date convention
+  status         String       @default("DRAFT") // DRAFT | PUBLISHED
+  publishedAt    DateTime?
+  createdAt      DateTime     @default(now())
+
+  shifts Shift[]
+
+  @@unique([locationId, weekStart])
+  @@index([organizationId, status])
+}
+
+model Shift {
+  id                    String       @id @default(cuid())
+  organizationId        String
+  organization          Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  scheduleId            String
+  schedule              Schedule     @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  employeeId            String
+  employee              Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  locationId            String
+  location              Location     @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  departmentId          String?
+  department            Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  positionId            String?
+  position              Position?    @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  businessDate          String // YYYY-MM-DD in the shift's location timezone
+  timezone              String
+  startAt               DateTime // absolute UTC instant
+  endAt                 DateTime // absolute UTC instant (may land on the next business date)
+  breakMinutes          Int          @default(0)
+  status                String       @default("SCHEDULED") // SCHEDULED | CANCELLED
+  managerNotes          String? // internal only — never exposed to employees
+  employeeNote          String?
+  // Result of the last availability/time-off check performed by a manager.
+  availabilityStatus    String       @default("UNCHECKED") // UNCHECKED | OK | CONFLICT | OVERRIDDEN
+  availabilityNote      String?
+  availabilityCheckedAt DateTime?
+  publishedAt           DateTime?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  attendance        AttendanceRecord[]
+  swapOffers        ShiftSwapRequest[]       @relation("SwapOfferedShift")
+  swapExchanges     ShiftSwapRequest[]       @relation("SwapExchangeShift")
+  assignmentHistory ShiftAssignmentHistory[]
+  revision          Int                      @default(1)
+
+  @@index([employeeId, startAt])
+  @@index([employeeId, businessDate])
+  @@index([organizationId, businessDate])
+}
+
+/// One attendance session, normally tied to one published shift. The scheduled
+/// instants are snapshotted so a later schedule change cannot rewrite history.
+/// `breakMinutes` holds the unpaid break total, `paidBreakMinutes` the paid one.
+model AttendanceRecord {
+  id               String       @id @default(cuid())
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId       String
+  employee         Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  shiftId          String?
+  shift            Shift?       @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  locationId       String?
+  location         Location?    @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  businessDate     String // YYYY-MM-DD of the scheduled shift (or clock-in date)
+  timezone         String // IANA zone used to group the session
+  scheduledStartAt DateTime?
+  scheduledEndAt   DateTime?
+  clockInAt        DateTime
+  clockOutAt       DateTime?
+  breakMinutes     Int          @default(0) // unpaid break total (minutes)
+  paidBreakMinutes Int          @default(0)
+  source           String       @default("WEB") // WEB | KIOSK | IMPORT | CORRECTION
+  clockInNote      String?
+  clockOutNote     String?
+  note             String?
+  revision         Int          @default(1)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  breaks      AttendanceBreak[]
+  corrections AttendanceCorrection[]
+
+  // One session per shift. SQLite allows multiple NULLs, so imported records
+  // without a shift stay valid.
+  @@unique([shiftId])
+  @@index([employeeId, clockInAt])
+  @@index([employeeId, businessDate])
+  @@index([organizationId, businessDate])
+  @@index([organizationId, clockOutAt])
+}
+
+/// Organization-level clock and exception rules. One row per organization;
+/// created on first read. No value is hardcoded in the application code.
+model AttendancePolicy {
+  id                         String       @id @default(cuid())
+  organizationId             String       @unique
+  organization               Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  earlyClockInMinutes        Int          @default(15)
+  graceMinutes               Int          @default(5)
+  earlyDepartureGraceMinutes Int          @default(5)
+  missedClockInMinutes       Int          @default(45)
+  missingClockOutMinutes     Int          @default(90)
+  absenceAfterMinutes        Int          @default(240)
+  verificationMode           String       @default("NONE") // NONE | LOCATION
+  updatedAt                  DateTime     @updatedAt
+}
+
+model BreakType {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  paid           Boolean      @default(false)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  breaks AttendanceBreak[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model AttendanceBreak {
+  id             String           @id @default(cuid())
+  organizationId String
+  attendanceId   String
+  attendance     AttendanceRecord @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  breakTypeId    String
+  breakType      BreakType        @relation(fields: [breakTypeId], references: [id], onDelete: Restrict)
+  startedAt      DateTime
+  endedAt        DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([attendanceId, startedAt])
+  @@index([organizationId, endedAt])
+}
+
+/// Employee-submitted fix for a missing or wrong punch. Original values live on
+/// the request itself and are never overwritten by the correction.
+model AttendanceCorrection {
+  id             String           @id @default(cuid())
+  organizationId String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId     String
+  employee       Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  attendanceId   String
+  attendance     AttendanceRecord @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  field          String // CLOCK_IN | CLOCK_OUT | BREAK_START | BREAK_END
+  breakId        String?
+  breakTypeId    String?
+  originalValue  DateTime?
+  proposedValue  DateTime
+  reason         String // FORGOT_PUNCH | WRONG_TIME | SYSTEM_ERROR | OTHER
+  explanation    String?
+  status         String           @default("PENDING") // PENDING | APPROVED | REJECTED | CANCELLED
+  reviewerId     String?
+  reviewerName   String?
+  reviewedAt     DateTime?
+  decisionNote   String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  events AttendanceCorrectionEvent[]
+
+  @@index([organizationId, status])
+  @@index([employeeId, status])
+  @@index([attendanceId])
+}
+
+/// Append-only audit trail for a correction. Actor identity comes from the
+/// server session, never from the request body.
+model AttendanceCorrectionEvent {
+  id           String               @id @default(cuid())
+  correctionId String
+  correction   AttendanceCorrection @relation(fields: [correctionId], references: [id], onDelete: Cascade)
+  action       String // SUBMITTED | APPROVED | REJECTED
+  actorName    String
+  actorRole    String
+  note         String?
+  createdAt    DateTime             @default(now())
+
+  @@index([correctionId, createdAt])
+}
+
+model Availability {
+  id          String   @id @default(cuid())
+  employeeId  String
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  dayOfWeek   Int // 0 = Sunday … 6 = Saturday
+  isAvailable Boolean  @default(true)
+  startMinute Int? // minutes from midnight, employee display timezone
+  endMinute   Int?
+  updatedAt   DateTime @updatedAt
+
+  @@unique([employeeId, dayOfWeek])
+}
+
+model AvailabilityException {
+  id          String   @id @default(cuid())
+  employeeId  String
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date        String // YYYY-MM-DD
+  isAvailable Boolean  @default(false)
+  startMinute Int?
+  endMinute   Int?
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@unique([employeeId, date])
+  @@index([employeeId])
+}
+
+model TimeOffType {
+  id               String       @id @default(cuid())
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name             String
+  color            String       @default("#0ea5e9")
+  requiresApproval Boolean      @default(true)
+
+  requests TimeOffRequest[]
+
+  @@unique([organizationId, name])
+}
+
+model TimeOffRequest {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId     String
+  employee       Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  typeId         String
+  type           TimeOffType  @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  startDate      String // YYYY-MM-DD business date
+  endDate        String
+  note           String?
+  status         String       @default("PENDING") // PENDING | APPROVED | REJECTED | CANCELLED
+  reviewerName   String?
+  reviewerId     String?
+  reviewedAt     DateTime?
+  reviewNote     String? // manager's approval/rejection note, visible to the employee
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  events TimeOffRequestEvent[]
+
+  @@index([employeeId, status])
+  @@index([organizationId, status])
+}
+
+/// Append-only audit trail for a time-off request. Actor identity is recorded
+/// from the server session, never from the request body.
+model TimeOffRequestEvent {
+  id        String         @id @default(cuid())
+  requestId String
+  request   TimeOffRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  action    String // SUBMITTED | APPROVED | REJECTED | CANCELLED
+  actorName String
+  actorRole String // EMPLOYEE | MANAGER | ADMIN
+  note      String?
+  createdAt DateTime       @default(now())
+
+  @@index([requestId, createdAt])
+}
+
+/// A swap request always names the shift being given up. A direct exchange also
+/// names the replacement employee's shift that the requester receives. An open
+/// give-away starts with no replacement employee; an eligible colleague claims
+/// it by accepting. Manager replacement is created accepted by a manager.
+model ShiftSwapRequest {
+  id                    String       @id @default(cuid())
+  organizationId        String
+  organization          Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestType           String       @default("GIVE_AWAY") // GIVE_AWAY | DIRECT_EXCHANGE | MANAGER_REPLACEMENT
+  requesterEmployeeId   String
+  requester             Employee     @relation("SwapRequester", fields: [requesterEmployeeId], references: [id], onDelete: Cascade)
+  shiftId               String
+  shift                 Shift        @relation("SwapOfferedShift", fields: [shiftId], references: [id], onDelete: Cascade)
+  replacementEmployeeId String?
+  replacementEmployee   Employee?    @relation("SwapReplacement", fields: [replacementEmployeeId], references: [id], onDelete: SetNull)
+  exchangeShiftId       String?
+  exchangeShift         Shift?       @relation("SwapExchangeShift", fields: [exchangeShiftId], references: [id], onDelete: SetNull)
+  status                String       @default("PENDING") // PENDING | ACCEPTED | APPROVED | REJECTED | CANCELLED
+  note                  String?
+  reviewerId            String?
+  reviewerName          String?
+  reviewedAt            DateTime?
+  reviewNote            String?
+  respondedAt           DateTime?
+  completedAt           DateTime?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  events  ShiftSwapEvent[]
+  history ShiftAssignmentHistory[]
+
+  @@index([requesterEmployeeId, status])
+  @@index([replacementEmployeeId, status])
+  @@index([organizationId, status])
+  @@index([organizationId, requestType])
+  @@index([shiftId, status])
+  @@index([exchangeShiftId, status])
+}
+
+/// Append-only audit trail for a swap request. Actor identity comes from the
+/// server session, never from the request body.
+model ShiftSwapEvent {
+  id        String           @id @default(cuid())
+  requestId String
+  request   ShiftSwapRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  action    String // SUBMITTED | ACCEPTED | DECLINED | CANCELLED | APPROVED | REJECTED
+  actorName String
+  actorRole String // EMPLOYEE | MANAGER | ADMIN
+  note      String?
+  createdAt DateTime         @default(now())
+
+  @@index([requestId, createdAt])
+}
+
+/// Immutable record of an assignment change. Kept even when a later swap
+/// changes the same shift again.
+model ShiftAssignmentHistory {
+  id                   String            @id @default(cuid())
+  organizationId       String
+  shiftId              String
+  shift                Shift             @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  swapRequestId        String?
+  swapRequest          ShiftSwapRequest? @relation(fields: [swapRequestId], references: [id], onDelete: SetNull)
+  previousEmployeeId   String?
+  previousEmployeeName String?
+  newEmployeeId        String
+  newEmployeeName      String
+  action               String // REASSIGNED | EXCHANGED | MANAGER_REPLACEMENT
+  shiftRevision        Int
+  actorUserId          String?
+  actorName            String
+  note                 String?
+  createdAt            DateTime          @default(now())
+
+  @@index([shiftId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([swapRequestId])
+}
+
+model Notification {
+  id                String       @id @default(cuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId        String
+  employee          Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  type              String // see NOTIFICATION_TYPES in src/lib/domain.ts
+  title             String
+  body              String
+  href              String?
+  payload           Json?
+  relatedEntityType String? // SHIFT | SWAP | TIME_OFF | ATTENDANCE | TIMESHEET | ANNOUNCEMENT
+  relatedEntityId   String?
+  dedupeHash        String? // mirrors the dedup key for traceability
+  deliveryStatus    String       @default("PENDING") // PENDING | DELIVERED | FAILED
+  deliveredAt       DateTime?
+  attempts          Int          @default(0)
+  lastError         String?
+  nextAttemptAt     DateTime?
+  readAt            DateTime?
+  createdAt         DateTime     @default(now())
+
+  deliveryLog NotificationDeliveryLog[]
+
+  @@index([employeeId, readAt])
+  @@index([employeeId, createdAt])
+  @@index([organizationId, deliveryStatus, nextAttemptAt])
+  @@index([relatedEntityType, relatedEntityId])
+}
+
+/// The real duplicate guard. A unique row per (recipient, type, entity,
+/// version) is inserted with ON CONFLICT DO NOTHING, so concurrent writers
+/// cannot both create a notification for the same event.
+model NotificationDedupKey {
+  id              String   @id @default(cuid())
+  recipientUserId String
+  recipient       User     @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+  type            String
+  relatedEntityId String
+  versionHash     String
+  notificationId  String?  @unique
+  createdAt       DateTime @default(now())
+
+  @@unique([recipientUserId, type, relatedEntityId, versionHash])
+  @@index([createdAt])
+}
+
+model NotificationDeliveryLog {
+  id            String       @id @default(cuid())
+  notificationId String
+  notification  Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  attemptNumber Int
+  status        String // DELIVERED | FAILED
+  errorMessage  String?
+  attemptedAt   DateTime     @default(now())
+
+  @@index([notificationId, attemptedAt])
+}
+
+/// One row per user and type. Future channels are additional columns, not a
+/// new table shape.
+model NotificationPreference {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notificationType String
+  inAppEnabled     Boolean  @default(true)
+  emailEnabled     Boolean  @default(false)
+  pushEnabled      Boolean  @default(false)
+  updatedAt        DateTime @updatedAt
+
+  @@unique([userId, notificationType])
+  @@index([userId])
+}
+
+model Announcement {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  authorId       String?
+  author         User?        @relation("AnnouncementAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  locationId     String?
+  location       Location?    @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  title          String
+  body           String
+  authorName     String
+  targetType     String       @default("ALL") // ALL | ROLE | LOCATION
+  targetValue    String? // role name or location id
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  expiresAt      DateTime?
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, targetType])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  userAgent String?
+
+  @@index([userId])
+}
+
+// ─── Phase 13: timesheets ────────────────────────────────────────────────────
+// Timesheets are derived from AttendanceRecord + AttendanceBreak. They never
+// store punches of their own, so there is one source of truth for time.
+
+model PayPeriod {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  startDate      String // YYYY-MM-DD in the organization timezone
+  endDate        String // inclusive
+  status         String       @default("OPEN") // OPEN | CLOSED
+  createdAt      DateTime     @default(now())
+  closedAt       DateTime?
+
+  entries TimesheetEntry[]
+
+  @@unique([organizationId, startDate, endDate])
+  @@index([organizationId, status])
+  @@map("pay_periods")
+}
+
+/// Versioned overtime/rounding rules. Effective dates are UTC instants. A
+/// pay period can span two policies; each entry records the policy it used.
+model OvertimePolicy {
+  id                        String       @id @default(cuid())
+  organizationId            String
+  organization              Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name                      String
+  dailyThresholdMinutes     Int? // null = no daily overtime
+  weeklyThresholdMinutes    Int? // null = no weekly overtime
+  multiplier                Float        @default(1.5)
+  roundingRule              String       @default("NONE") // NONE | NEAREST_5 | NEAREST_15 | NEAREST_30
+  graceMinutes              Int          @default(0)
+  breakDeductionRule        String       @default("UNPAID_ONLY") // UNPAID_ONLY | SCHEDULED | NONE
+  overnightBusinessDateRule String       @default("START_DATE") // START_DATE | END_DATE
+  gapThresholdMinutes       Int          @default(240)
+  effectiveFrom             DateTime
+  effectiveTo               DateTime?
+  createdAt                 DateTime     @default(now())
+  updatedAt                 DateTime     @updatedAt
+
+  entries TimesheetEntry[]
+
+  @@index([organizationId, effectiveFrom])
+  @@map("overtime_policies")
+}
+
+model TimesheetEntry {
+  id                   String       @id @default(cuid())
+  organizationId       String
+  organization         Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId           String
+  employee             Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  payPeriodId          String
+  payPeriod            PayPeriod    @relation(fields: [payPeriodId], references: [id], onDelete: Cascade)
+  businessDate         String // YYYY-MM-DD in the employee timezone
+  // Every attendance record that produced this row. Required for idempotent
+  // recalculation and for traceability.
+  sourceAttendanceIds  String[]
+  regularMinutes       Int          @default(0)
+  overtimeMinutes      Int          @default(0)
+  breakMinutesDeducted Int          @default(0)
+  status               String       @default("DRAFT") // DRAFT | PENDING_REVIEW | APPROVED | REJECTED
+  calculationVersion   Int          @default(1)
+  policyId             String?
+  policy               OvertimePolicy? @relation(fields: [policyId], references: [id], onDelete: SetNull)
+  policySnapshot       String? // JSON of the rule values used, kept after policy edits
+  missingPunchFlag     Boolean      @default(false)
+  missingPunchNote     String?
+  longGapFlag          Boolean      @default(false)
+  employeeFlagNote     String?
+  employeeFlaggedAt    DateTime?
+  calculatedAt         DateTime     @default(now())
+  approvedAt           DateTime?
+  approvedById         String?
+  approvedByName       String?
+  rejectedAt           DateTime?
+  rejectionReason      String?
+  reopenedAt           DateTime?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  audit TimesheetAuditLog[]
+
+  @@unique([employeeId, payPeriodId, businessDate])
+  @@index([organizationId, payPeriodId, status])
+  @@index([employeeId, businessDate])
+  @@map("timesheet_entries")
+}
+
+model TimesheetAuditLog {
+  id               String         @id @default(cuid())
+  organizationId   String
+  organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  timesheetEntryId String
+  timesheetEntry   TimesheetEntry @relation(fields: [timesheetEntryId], references: [id], onDelete: Cascade)
+  actorId          String?
+  actorName        String
+  action           String // CALCULATED | CORRECTED | APPROVED | REJECTED | REOPENED | FLAGGED
+  fieldChanged     String?
+  oldValue         String?
+  newValue         String?
+  reason           String?
+  createdAt        DateTime       @default(now())
+
+  @@index([timesheetEntryId, createdAt])
+  @@index([organizationId, createdAt])
+  @@map("timesheet_audit_log")
+}

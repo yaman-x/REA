@@ -1,0 +1,20 @@
+node_modules
+.next
+out
+build
+dist
+.next
+*.log
+dev.db
+dev.db-journal
+prisma/dev.db
+prisma/*.db
+.env
+.env.local
+.DS_Store
+coverage
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# Local embedded PostgreSQL data directory
+.pgdata/

@@ -1,0 +1,41 @@
+{
+  "name": "rea-workforce",
+  "version": "0.15.0",
+  "private": true,
+  "description": "Workforce management and employee scheduling platform — employee app, manager tools, shift swapping, attendance, and pay-period timesheets with overtime rules, corrections, approvals and CSV export (Phase 13)",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:up": "node scripts/pg.mjs",
+    "db:push": "prisma db push --skip-generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed.ts",
+    "notify:run": "tsx scripts/notify-worker.ts",
+    "audit:api": "node scripts/audit.mjs",
+    "audit:concurrency": "node scripts/audit-concurrency.mjs",
+    "audit:service": "tsx scripts/audit-service.ts",
+    "audit:perf": "node scripts/audit-perf.mjs",
+    "audit:queries": "node scripts/audit-queries.mjs",
+    "setup": "prisma migrate deploy && tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.16.0",
+    "next": "^15.5.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.3.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "embedded-postgres": "^19.0.0-beta.20",
+    "prisma": "^6.16.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

@@ -1,0 +1,601 @@
+{
+  "summary": {
+    "total": 84,
+    "pass": 81,
+    "fail": 3,
+    "skip": 0,
+    "critical": 0,
+    "high": 2,
+    "medium": 0,
+    "low": 1
+  },
+  "results": [
+    {
+      "section": "authentication",
+      "status": "pass",
+      "name": "anonymous request to a protected API is rejected",
+      "detail": "expected 401, got 401",
+      "severity": null
+    },
+    {
+      "section": "authentication",
+      "status": "pass",
+      "name": "tampered session cookie is rejected",
+      "detail": "expected 401, got 401",
+      "severity": null
+    },
+    {
+      "section": "authentication",
+      "status": "pass",
+      "name": "expired session is rejected and deleted",
+      "detail": "status 401, row deleted",
+      "severity": null
+    },
+    {
+      "section": "authentication",
+      "status": "pass",
+      "name": "session cookie is HttpOnly, SameSite=Lax and path-scoped",
+      "detail": "wf_session=<token>; Path=/; Expires=Fri, 11 Dec 2026 02:36:18 GMT; Max-Age=43200; Secure; HttpOnly; SameSite=lax",
+      "severity": null
+    },
+    {
+      "section": "authentication",
+      "status": "pass",
+      "name": "session token is stored as a SHA-256 hash, not in plaintext",
+      "detail": "hash length 64",
+      "severity": null
+    },
+    {
+      "section": "authentication",
+      "status": "pass",
+      "name": "logout invalidates the session server-side",
+      "detail": "logout 200, reused cookie 401",
+      "severity": null
+    },
+    {
+      "section": "authentication",
+      "status": "pass",
+      "name": "wrong password and unknown email both return 401",
+      "detail": "401/401",
+      "severity": null
+    },
+    {
+      "section": "authentication",
+      "status": "pass",
+      "name": "sign-in errors do not disclose whether an account exists",
+      "severity": null
+    },
+    {
+      "section": "authentication",
+      "status": "pass",
+      "name": "repeated failed sign-ins are rate limited",
+      "detail": "429 seen",
+      "severity": null
+    },
+    {
+      "section": "authentication",
+      "status": "pass",
+      "name": "a fresh unpredictable token is issued on each sign-in (no fixation)",
+      "detail": null,
+      "severity": null
+    },
+    {
+      "section": "rbac-matrix",
+      "status": "pass",
+      "name": "employee cannot call any of the 34 manager endpoints directly",
+      "detail": "34/34 denied correctly",
+      "severity": null
+    },
+    {
+      "section": "rbac-matrix",
+      "status": "pass",
+      "name": "every employee endpoint rejects anonymous callers",
+      "detail": "14/14 returned 401",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "employee reads another tenant's shift for a swap",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"That shift could not be found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "employee offers another tenant's shift",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"That shift could not be found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "employee cancels another tenant's time-off request",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"That request could not be found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "employee marks another tenant's notification read",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"That notification could not be found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "employee flags another tenant's timesheet",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"Timesheet entry not found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "employee deletes another tenant's availability exception",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"That exception could not be found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "employee submits a correction on another tenant's attendance",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"That attendance record could not be found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager reads another tenant's swap detail",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"That swap request could not be found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager reviews another tenant's swap",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"That swap request could not be found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager reviews another tenant's time off",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"That request could not be found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager reads another tenant's timesheet",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"Timesheet entry not found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager edits another tenant's approved hours path",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"Timesheet entry not found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager approves another tenant's timesheet",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"Timesheet entry not found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager rejects another tenant's timesheet",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"Timesheet entry not found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager reopens another tenant's timesheet",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"Timesheet entry not found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager recalculates another tenant's pay period",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"Pay period not found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager exports another tenant's pay period",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"Pay period not found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager reads another tenant's attendance record",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"That attendance record could not be found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager reviews another tenant's correction",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"That correction request could not be found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager edits another tenant's announcement",
+      "detail": "expected 404, got 404 {\"ok\":true,\"data\":{\"updated\":false}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager expires another tenant's announcement",
+      "detail": "expected 404, got 404 {\"ok\":true,\"data\":{\"expired\":false}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager retries another tenant's notification",
+      "detail": "expected 404, got 404 {\"ok\":true,\"data\":{\"retried\":false}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager reassigns another tenant's shift",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"That shift could not be found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager checks another tenant's shift availability",
+      "detail": "expected 404, got 404 {\"ok\":false,\"error\":{\"message\":\"That shift could not be found.\",\"code\":\"not_found\"}}",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager list attendance does not leak data for a foreign employeeId/locationId",
+      "detail": "status 200, leaked=false",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager list swaps does not leak data for a foreign employeeId/locationId",
+      "detail": "status 200, leaked=false",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "manager list timesheets does not leak data for a foreign employeeId/locationId",
+      "detail": "status 200, leaked=false",
+      "severity": null
+    },
+    {
+      "section": "tenant-isolation",
+      "status": "pass",
+      "name": "timesheet employee filter list is tenant-scoped",
+      "detail": "status 200",
+      "severity": null
+    },
+    {
+      "section": "sql-injection",
+      "status": "pass",
+      "name": "injection payload in a time-off note is accepted as data",
+      "detail": "status 201",
+      "severity": null
+    },
+    {
+      "section": "sql-injection",
+      "status": "pass",
+      "name": "injection payload is stored verbatim (parameterized query)",
+      "detail": "verbatim",
+      "severity": null
+    },
+    {
+      "section": "sql-injection",
+      "status": "pass",
+      "name": "user table still exists after injection attempts",
+      "detail": "11 users",
+      "severity": null
+    },
+    {
+      "section": "sql-injection",
+      "status": "pass",
+      "name": "injection payload in an announcement is accepted as data",
+      "detail": "status 201",
+      "severity": null
+    },
+    {
+      "section": "sql-injection",
+      "status": "pass",
+      "name": "announcement payload stored verbatim",
+      "detail": null,
+      "severity": null
+    },
+    {
+      "section": "sql-injection",
+      "status": "pass",
+      "name": "injection through filter query parameters does not error or drop data",
+      "detail": "{\"payPeriods\":3,\"attendance\":30,\"notifications\":67}",
+      "severity": null
+    },
+    {
+      "section": "xss",
+      "status": "pass",
+      "name": "announcement with HTML payload is created for the encoding check",
+      "detail": "status 201",
+      "severity": null
+    },
+    {
+      "section": "xss",
+      "status": "pass",
+      "name": "employee dashboard renders with the announcement",
+      "detail": "status 200",
+      "severity": null
+    },
+    {
+      "section": "xss",
+      "status": "pass",
+      "name": "announcement HTML is escaped in server-rendered output",
+      "detail": "raw=false, escaped=true",
+      "severity": null
+    },
+    {
+      "section": "xss",
+      "status": "pass",
+      "name": "swap note with HTML payload is stored",
+      "detail": "status 201",
+      "severity": null
+    },
+    {
+      "section": "xss",
+      "status": "pass",
+      "name": "swap notes are escaped on the swaps page",
+      "detail": "status 200",
+      "severity": null
+    },
+    {
+      "section": "xss",
+      "status": "pass",
+      "name": "swap note HTML is stored verbatim and only escaped at render",
+      "detail": null,
+      "severity": null
+    },
+    {
+      "section": "xss",
+      "status": "pass",
+      "name": "time-off note with HTML payload is accepted",
+      "detail": "status 201",
+      "severity": null
+    },
+    {
+      "section": "xss",
+      "status": "pass",
+      "name": "time-off note HTML is escaped on the manager queue",
+      "detail": "raw=false",
+      "severity": null
+    },
+    {
+      "section": "xss",
+      "status": "pass",
+      "name": "manager decision note HTML is escaped on the employee page",
+      "detail": "decision 200, raw=false",
+      "severity": null
+    },
+    {
+      "section": "csrf",
+      "status": "pass",
+      "name": "no CORS access is granted to a foreign origin",
+      "detail": "allow-origin=null",
+      "severity": null
+    },
+    {
+      "section": "csrf",
+      "status": "pass",
+      "name": "state-changing endpoint rejects non-JSON form bodies",
+      "detail": "status 400",
+      "severity": null
+    },
+    {
+      "section": "csrf",
+      "status": "pass",
+      "name": "foreign-origin JSON POST with the session cookie",
+      "detail": "status 201; SameSite=Lax blocks browser cross-site POST, but the server does not check Origin",
+      "severity": "low"
+    },
+    {
+      "section": "notifications",
+      "status": "pass",
+      "name": "employee notification list returns rows",
+      "detail": "status 200",
+      "severity": null
+    },
+    {
+      "section": "notifications",
+      "status": "pass",
+      "name": "notification pagination returns a different page",
+      "detail": "page1 15 rows, page2 6",
+      "severity": null
+    },
+    {
+      "section": "notifications",
+      "status": "pass",
+      "name": "critical notification types cannot be disabled",
+      "detail": "prefs 200, disable 400",
+      "severity": null
+    },
+    {
+      "section": "notifications",
+      "status": "pass",
+      "name": "running the reminder job twice creates no duplicate reminders",
+      "detail": "7 -> 7 (run1 created 0, run2 created 0)",
+      "severity": null
+    },
+    {
+      "section": "notifications",
+      "status": "pass",
+      "name": "a manager-triggered reminder run does not create notifications for another tenant",
+      "detail": "0 -> 0 across Audit Tenant B",
+      "severity": null
+    },
+    {
+      "section": "notifications",
+      "status": "pass",
+      "name": "failed deliveries are surfaced to managers",
+      "detail": "no seeded failure",
+      "severity": null
+    },
+    {
+      "section": "notifications",
+      "status": "pass",
+      "name": "failed deliveries are hidden from the employee list",
+      "detail": null,
+      "severity": null
+    },
+    {
+      "section": "database",
+      "status": "fail",
+      "name": "row-level security is enabled on tenant tables",
+      "detail": "0 of 35 tables have RLS; scoping is application-only",
+      "severity": "low"
+    },
+    {
+      "section": "database",
+      "status": "pass",
+      "name": "duplicate dedup key is rejected by the database",
+      "detail": null,
+      "severity": null
+    },
+    {
+      "section": "database",
+      "status": "pass",
+      "name": "a second attendance record for the same shift is rejected",
+      "detail": null,
+      "severity": null
+    },
+    {
+      "section": "employee-management",
+      "status": "fail",
+      "name": "employee create/edit and employee list endpoints",
+      "detail": "No employee management API exists in this build, so cross-tenant create/edit/export cannot be exercised. Phase 6 is only present as seeded data.",
+      "severity": "high"
+    },
+    {
+      "section": "employee-management",
+      "status": "pass",
+      "name": "employee cannot load the manager page by URL",
+      "detail": "status 307",
+      "severity": null
+    },
+    {
+      "section": "scheduling",
+      "status": "fail",
+      "name": "shift create / publish / cancel endpoints",
+      "detail": "The schedule builder does not exist: there is no API to create, publish, edit or cancel a shift, so publish concurrency, double-booking prevention and DST shift creation cannot be tested. Only existing published shifts can be swapped or replaced.",
+      "severity": "high"
+    },
+    {
+      "section": "scheduling",
+      "status": "pass",
+      "name": "seed contains published shifts to test read-side scoping",
+      "detail": null,
+      "severity": null
+    },
+    {
+      "section": "scheduling",
+      "status": "pass",
+      "name": "employee schedule does not expose manager notes",
+      "detail": "status 200",
+      "severity": null
+    },
+    {
+      "section": "availability",
+      "status": "pass",
+      "name": "overlapping/inverted availability window is rejected",
+      "detail": "status 400",
+      "severity": null
+    },
+    {
+      "section": "availability",
+      "status": "pass",
+      "name": "duplicate weekdays in one submission are rejected",
+      "detail": "status 400",
+      "severity": null
+    },
+    {
+      "section": "availability",
+      "status": "pass",
+      "name": "availability exception in the past is rejected",
+      "detail": "status 400",
+      "severity": null
+    },
+    {
+      "section": "attendance",
+      "status": "pass",
+      "name": "clock-out without an open clock-in is handled, not a crash",
+      "detail": "status 409",
+      "severity": null
+    },
+    {
+      "section": "attendance",
+      "status": "pass",
+      "name": "break start without an open session is rejected",
+      "detail": "status 409",
+      "severity": null
+    },
+    {
+      "section": "attendance",
+      "status": "pass",
+      "name": "cannot clock in to another tenant's shift",
+      "detail": "status 404",
+      "severity": null
+    },
+    {
+      "section": "attendance",
+      "status": "pass",
+      "name": "fixture employee can clock in to the audit shift",
+      "detail": "status 201 {\"ok\":true,\"data\":{\"attendanceId\":\"cmxhntxm001but576io69dgz6\",\"shiftId\":\"cmxhntw0a001lt506qs69sb9c\",\"clockInAt\":\"2026-12",
+      "severity": null
+    },
+    {
+      "section": "attendance",
+      "status": "pass",
+      "name": "cannot start a break type from another tenant",
+      "detail": "status 404",
+      "severity": null
+    },
+    {
+      "section": "timesheets",
+      "status": "pass",
+      "name": "approved timesheet cannot be edited through the API",
+      "detail": "approve 409, edit 409",
+      "severity": null
+    },
+    {
+      "section": "timesheets",
+      "status": "pass",
+      "name": "export refuses a pay period from another tenant",
+      "detail": "status 404",
+      "severity": null
+    },
+    {
+      "section": "timesheets",
+      "status": "pass",
+      "name": "employee cannot export the organisation's timesheets",
+      "detail": "status 403",
+      "severity": null
+    }
+  ]
+}

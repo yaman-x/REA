@@ -1,0 +1,106 @@
+{
+  "summary": {
+    "total": 16,
+    "pass": 16,
+    "fail": 0,
+    "critical": 0
+  },
+  "results": [
+    {
+      "status": "pass",
+      "name": "two simultaneous clock-ins for one shift create exactly one record",
+      "detail": "statuses 201/409, rows 1",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "two simultaneous break starts create exactly one active break",
+      "detail": "statuses 409/201, open 1",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "open give-away is created",
+      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxhn759z00e8t5y890ucijdc\",\"status\":\"PENDING\",\"requestType\":\"GIVE_AWAY\",\"message\":\"Offer posted",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "only one employee can claim an open offer under a simultaneous claim",
+      "detail": "statuses 200/409, db status ACCEPTED",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "two simultaneous swap requests for one shift create only one open request",
+      "detail": "statuses 201/409, open requests 1",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "a request against a shift cancelled afterwards is rejected, not left approved",
+      "detail": "status 409, request PENDING",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "two managers approving the same swap at once apply the reassignment once",
+      "detail": "statuses 200/404, history rows 1, owner replacement",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "time-off request is created for the double-decision test",
+      "detail": "status 201",
+      "severity": "medium"
+    },
+    {
+      "status": "pass",
+      "name": "simultaneous approve and reject of one time-off request resolve it once",
+      "detail": "statuses 200/409, final APPROVED, decision events 1",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "two simultaneous approvals of one timesheet approve it once",
+      "detail": "statuses 409/200, APPROVED audit rows 1",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "approve and reject at the same time cannot both succeed",
+      "detail": "statuses 409/200, final REJECTED",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "two simultaneous recalculations both succeed without doubling or duplicating hours",
+      "detail": "statuses 200/200, rows 2 -> 3, duplicate employee-days 0, total minutes 720",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "journey: employee offers shift -> colleague claims -> manager approves -> schedule changes",
+      "detail": "offer 201, claim 200, approve 200, new owner claimant",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "journey: the employee receives an in-app notification for the approved swap",
+      "detail": "notifications status 200",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "journey: employee requests leave -> manager approves -> employee is notified",
+      "detail": "leave 201, review 200",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "journey resources stay invisible to another tenant's manager",
+      "detail": "status 404",
+      "severity": "critical"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "total": 16,
+  "pass": 16,
+  "fail": 0,
+  "critical": 0,
+  "results": [
+    {
+      "status": "pass",
+      "name": "20 simultaneous identical notifications produce exactly one row",
+      "detail": "created 1, notification rows 1, dedupe keys 1",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "a changed event version creates a new notification",
+      "detail": null,
+      "severity": "medium"
+    },
+    {
+      "status": "pass",
+      "name": "a disabled optional type is not created",
+      "detail": "preference",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "a critical type ignores the preference and is created",
+      "detail": null,
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "first failure schedules a retry after one minute",
+      "detail": "PENDING, +60s",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "the final allowed attempt marks the row FAILED and stops retrying",
+      "detail": "FAILED after 5",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "a successful retry clears the schedule and marks DELIVERED",
+      "detail": null,
+      "severity": "medium"
+    },
+    {
+      "status": "pass",
+      "name": "dedupe hash is stable per event and changes with version or entity",
+      "detail": "len 40",
+      "severity": "medium"
+    },
+    {
+      "status": "pass",
+      "name": "12 h shift with a 30 m unpaid break and an 8 h threshold gives 8 h regular + 3.5 h overtime",
+      "detail": "worked 690, break 30, regular 480, overtime 210",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "grace is inclusive at the boundary and the next minute rounds to the next step",
+      "detail": "+7min -> 2:00 PM, +8min -> 2:15 PM",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "half a rounding step rounds up",
+      "detail": "2026-12-14T12:15:00.000Z",
+      "severity": "medium"
+    },
+    {
+      "status": "pass",
+      "name": "a short shift produces no overtime and no negative regular time",
+      "detail": "regular 390, overtime 0",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "a Pacific 09:00 shift displays as 12:00 to an Eastern employee",
+      "detail": "12:00 PM",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "a shift crossing the spring-forward gap is one real hour, not two",
+      "detail": "60 minutes",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "a shift crossing the fall-back hour is two real hours",
+      "detail": "120 minutes",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "an overnight shift keeps distinct business dates",
+      "detail": null,
+      "severity": "medium"
+    }
+  ]
+}
