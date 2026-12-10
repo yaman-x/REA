@@ -701,7 +701,7 @@ async function main() {
       data: {
         organizationId: tenantB.org.id,
         scheduleId: tenantB.schedule.id,
-        employeeId: tenantB.workerEmployee.id,
+        employeeId: tenantB.worker2Employee.id,
         locationId: tenantB.location.id,
         businessDate: new Date(Date.now() + 3600 * 1000).toISOString().slice(0, 10),
         timezone: "America/Los_Angeles",
@@ -743,7 +743,24 @@ async function main() {
       `SELECT relname, relrowsecurity FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace ORDER BY relname`,
     );
     const withRls = tables.filter((row) => row.relrowsecurity);
-    record(withRls.length ? "pass" : "fail", "row-level security is enabled on tenant tables", withRls.length ? `${withRls.length} tables` : `0 of ${tables.length} tables have RLS; scoping is application-only`, "low");
+    record(
+      withRls.length ? "pass" : "fail",
+      "row-level security is enabled on tenant tables",
+      withRls.length
+        ? `${withRls.length} tables`
+        : `0 of ${tables.length} tables have RLS; tenant scoping is application-level only. Accepted risk with reasoning in docs/PHASE15_AUDIT.md section 7.`,
+      "medium",
+    );
+
+    const noOverlap = await prisma.$queryRawUnsafe(
+      `SELECT conname FROM pg_constraint WHERE conrelid = '"Shift"'::regclass AND conname = 'shift_employee_no_overlap'`,
+    );
+    check(
+      noOverlap.length === 1,
+      "the database enforces one non-overlapping scheduled shift per employee",
+      noOverlap.length ? "shift_employee_no_overlap present" : "constraint missing",
+      "critical",
+    );
 
     let uniqueOk = true;
     const dedupeProbe = `audit-${randomBytes(4).toString("hex")}`;
@@ -782,34 +799,118 @@ async function main() {
     }
   }
 
-  /* ── Employee management isolation (no employee CRUD endpoints exist) ─ */
+  /* ── Employee management ────────────────────────────────────────────── */
   section("employee-management");
   {
-    record(
-      "fail",
-      "employee create/edit and employee list endpoints",
-      "No employee management API exists in this build, so cross-tenant create/edit/export cannot be exercised. Phase 6 is only present as seeded data.",
+    const created = await request("POST", "/api/manage/employees", {
+      cookie: alex.cookie,
+      body: { employeeCode: `AUDIT-${Date.now()}`, firstName: "Audit", lastName: "Hire", email: `audit.hire.${Date.now()}@audit.test` },
+    });
+    const createdId = created.json?.data?.id;
+    check(created.status === 201, "a manager can create an employee", `status ${created.status} ${created.text.slice(0, 120)}`, "high");
+
+    const list = await request("GET", "/api/manage/employees?perPage=200", { cookie: alex.cookie });
+    const rows = list.json?.data?.rows ?? [];
+    check(
+      list.status === 200 && rows.some((row) => row.id === createdId) && !rows.some((row) => row.employeeCode.startsWith("B-")),
+      "the employee list is scoped to the manager's organization",
+      `status ${list.status}, rows ${rows.length}`,
+      "critical",
+    );
+
+    const patched = await request("PATCH", `/api/manage/employees/${createdId}`, {
+      cookie: alex.cookie,
+      body: { employmentType: "FULL_TIME" },
+    });
+    check(patched.status === 200 && patched.json?.data?.employmentType === "FULL_TIME", "a manager can edit an employee", `status ${patched.status}`, "high");
+
+    const foreignRead = await request("GET", `/api/manage/employees/${createdId}`, { cookie: bManagerLogin.cookie });
+    const foreignPatch = await request("PATCH", `/api/manage/employees/${createdId}`, { cookie: bManagerLogin.cookie, body: { firstName: "Hijacked" } });
+    const foreignCreate = await request("POST", "/api/manage/employees", {
+      cookie: bManagerLogin.cookie,
+      body: { employeeCode: "B-X", firstName: "Foreign", lastName: "Create", primaryLocationId: A.org.id },
+    });
+    check(
+      foreignRead.status === 404 && foreignPatch.status === 404 && foreignCreate.status !== 201,
+      "another tenant cannot read, edit or create an employee here",
+      `read ${foreignRead.status}, patch ${foreignPatch.status}, create ${foreignCreate.status}`,
+      "critical",
+    );
+
+    const csv = await request("GET", "/api/manage/employees/export", { cookie: alex.cookie });
+    const orgEmployees = await prisma.employee.count({ where: { organizationId: A.org.id } });
+    check(
+      csv.status === 200 && csv.text.startsWith("employee_code,first_name") && Number(csv.headers.get("x-row-count")) === orgEmployees && !csv.text.includes("B-EMP"),
+      "employee CSV export contains exactly this organization's rows",
+      `status ${csv.status}, rows ${csv.headers.get("x-row-count")}, db ${orgEmployees}`,
       "high",
     );
+
+    const employeeCsvAttempt = await request("GET", "/api/manage/employees/export", { cookie: maya.cookie });
+    check(employeeCsvAttempt.status === 403, "an employee cannot export the employee list", `status ${employeeCsvAttempt.status}`, "critical");
+
+    if (createdId) await prisma.employee.delete({ where: { id: createdId } }).catch(() => undefined);
+
     const managePage = await request("GET", "/app/manage", { cookie: maya.cookie });
     check(managePage.status !== 200 && !managePage.text.includes("Manager overview"), "employee cannot load the manager page by URL", `status ${managePage.status}`, "critical");
   }
 
   /* ── Scheduling engine surface ─────────────────────────────────────── */
   section("scheduling");
+  let throwawayScheduleId = null;
   {
-    record(
-      "fail",
-      "shift create / publish / cancel endpoints",
-      "The schedule builder does not exist: there is no API to create, publish, edit or cancel a shift, so publish concurrency, double-booking prevention and DST shift creation cannot be tested. Only existing published shifts can be swapped or replaced.",
-      "high",
-    );
-    const doubleBooking = await prisma.shift.findFirst({
-      where: { organizationId: A.org.id, employeeId: A.maya.id },
+    const location = await prisma.location.findFirst({ where: { organizationId: A.org.id } });
+    const scheduleResponse = await request("POST", "/api/manage/schedules", {
+      cookie: alex.cookie,
+      body: { locationId: location.id, weekStart: "2028-01-03" },
     });
-    check(Boolean(doubleBooking), "seed contains published shifts to test read-side scoping", null, "low");
+    throwawayScheduleId = scheduleResponse.json?.data?.id ?? null;
+    check(scheduleResponse.status === 201 && scheduleResponse.json?.data?.status === "DRAFT", "a manager can create a draft schedule", `status ${scheduleResponse.status}`, "high");
+
+    const created = await request("POST", "/api/manage/shifts", {
+      cookie: alex.cookie,
+      body: {
+        scheduleId: throwawayScheduleId,
+        employeeId: A.maya.id,
+        startAt: "2028-01-04T17:00:00.000Z",
+        endAt: "2028-01-05T01:00:00.000Z",
+        breakMinutes: 30,
+        override: true,
+        note: "audit override",
+      },
+    });
+    check(created.status === 201, "a manager can add a shift to a schedule", `status ${created.status} ${created.text.slice(0, 140)}`, "high");
+
+    const overlap = await request("POST", "/api/manage/shifts", {
+      cookie: alex.cookie,
+      body: {
+        scheduleId: throwawayScheduleId,
+        employeeId: A.maya.id,
+        startAt: "2028-01-04T23:00:00.000Z",
+        endAt: "2028-01-05T03:00:00.000Z",
+        override: true,
+        note: "audit override",
+      },
+    });
+    check(overlap.status === 409 && overlap.json?.error?.code === "double_booking", "a second overlapping shift is rejected", `status ${overlap.status}, code ${overlap.json?.error?.code}`, "critical");
+
+    const published = await request("POST", `/api/manage/schedules/${throwawayScheduleId}/publish`, { cookie: alex.cookie });
+    check(published.status === 200 && published.json?.data?.published === true, "a manager can publish the schedule", `status ${published.status}`, "high");
+
+    const cancelled = await request("POST", `/api/manage/shifts/${created.json?.data?.id}/cancel`, { cookie: alex.cookie });
+    check(cancelled.status === 200, "a manager can cancel the shift", `status ${cancelled.status}`, "high");
+
+    const foreignCreate = await request("POST", "/api/manage/shifts", {
+      cookie: bManagerLogin.cookie,
+      body: { scheduleId: throwawayScheduleId, employeeId: A.maya.id, startAt: "2028-01-06T17:00:00.000Z", endAt: "2028-01-06T23:00:00.000Z" },
+    });
+    check(foreignCreate.status === 404, "another tenant cannot add a shift to this schedule", `status ${foreignCreate.status}`, "critical");
+
     const schedule = await request("GET", "/app/schedule", { cookie: maya.cookie });
     check(schedule.status === 200 && !schedule.text.includes("managerNotes"), "employee schedule does not expose manager notes", `status ${schedule.status}`, "critical");
+  }
+  if (throwawayScheduleId) {
+    await prisma.schedule.delete({ where: { id: throwawayScheduleId } }).catch(() => undefined);
   }
 
   /* ── Availability ──────────────────────────────────────────────────── */

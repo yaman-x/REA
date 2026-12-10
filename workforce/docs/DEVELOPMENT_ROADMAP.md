@@ -164,36 +164,43 @@ Notifications and communication:
 - Tests: 107 unit tests (7 notification) and a 163-check API smoke test.
 
 Note: the earlier roadmap used "Phase 14" for the schedule builder. That work is
-now Phase 16; notification types for shift assignment and schedule
-published/changed/cancelled remain unwired until it lands.
+now Phase 16.
 
 ## Phase 15 — complete (independent audit)
 
-Security, concurrency, isolation and performance audit of phases 9–14.
+Security, concurrency, isolation and performance audit of phases 9–14, plus the
+two High scope findings from the first pass.
 
-- New suites: API audit (84 checks), concurrency/journey audit (16),
-  service/integration audit (16), performance at 200 employees × 4000 shifts
-  (20 checks + 9 measurements), per-request query counts (9 endpoints).
+- New suites: API audit (95 checks), scheduling/employee concurrency audit (32),
+  concurrency/journey audit (16), service/integration audit (16), performance at
+  200 employees × 4000 shifts (24 checks and measurements, including 12-way
+  concurrent latency), per-request query counts (9 endpoints).
 - Fixed 5 High concurrency/data-integrity defects: time-off double decision,
   timesheet approve/reject/reopen/edit races, duplicate active breaks, duplicate
   open swap requests, two open attendance sessions per employee.
 - Fixed a cross-tenant side effect: a manager-triggered notification run reached
   every tenant; it is now organisation-scoped.
+- Built the employee-management API (list, detail, create, edit, CSV export) and
+  the schedule-builder API (schedule create/list, shift create/read/edit, publish,
+  cancel).
+- Added a database exclusion constraint against double booking, revision-based
+  edit protection against lost updates, conditional claims for publish/cancel,
+  and fixed a login rate limit that counted successful sign-ins.
 - Added three partial unique indexes, an advisory lock for recalculation,
   security headers, and a gitignore entry for `.env`.
 - Regression: 107 unit tests, 163 smoke checks, production build — all pass.
-- Remaining scope gaps (employee-management API, schedule builder) and accepted
-  risks are recorded in `PHASE15_AUDIT.md`.
+- The remaining accepted risk (no row-level security) and the dependency
+  advisories are argued in `PHASE15_AUDIT.md`.
 
 ## Next phases
 
-### Phase 16 — Manager schedule builder (remaining Phase 7/8 work)
-- Drag/drop assignment, publish flow, labour cost.
-- Employee list management and administrative field editing.
-- Availability and attendance-aware checks wired into every create, edit and
-  reassignment action.
-- Fire the existing shift assignment/publish/change/cancel notification
-  functions from the new action sites.
+### Phase 16 — Manager schedule builder screens (remaining Phase 7/8 work)
+- Drag/drop assignment, labour cost and the publish button on top of the new API.
+- Employee list screen and field editing on top of the new API.
+- Availability and attendance-aware checks already run in the create/edit API;
+  surface their conflicts in the builder UI.
+- Shift assignment/publish/change/cancel notifications are now fired from the
+  new action sites.
 
 ### Backlog after Phase 15
 - Payroll system integration (rates, taxes and deductions stay out of scope).

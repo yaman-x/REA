@@ -1,0 +1,202 @@
+{
+  "summary": {
+    "total": 32,
+    "pass": 32,
+    "fail": 0,
+    "critical": 0
+  },
+  "results": [
+    {
+      "status": "pass",
+      "name": "anonymous shift creation is rejected",
+      "detail": "status 401",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "an employee cannot create a shift",
+      "detail": "status 403",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "an employee cannot list employees",
+      "detail": "status 403",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "a manager can create a published shift",
+      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxhyj46f00dfr52esal2cw5c\",\"organizationId\":\"cmxhyj3r40000r56rs8l85any\",\"scheduleId\":\"cmxhyj3rk000er56r9clskxyh\",\"employeeId\":\"cmxhyj3u",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "creating a published shift notifies the employee once",
+      "detail": "SHIFT_ASSIGNED rows 1",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "a sequential overlap returns 409 double_booking",
+      "detail": "status 409, code double_booking",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "a shift that starts when the previous one ends is allowed",
+      "detail": "status 201",
+      "severity": "medium"
+    },
+    {
+      "status": "pass",
+      "name": "a shift that ends before it starts is rejected",
+      "detail": "status 400",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "a shift longer than 16 hours is rejected",
+      "detail": "status 400",
+      "severity": "medium"
+    },
+    {
+      "status": "pass",
+      "name": "the database rejects an overlapping shift written around the API",
+      "detail": null,
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "two simultaneous writes of one shift create exactly one row",
+      "detail": "statuses 409/201, rows 1",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "a shift against an unavailable day returns 409 availability_conflict",
+      "detail": "status 409, code availability_conflict",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "a manager override note allows the assignment and records OVERRIDDEN",
+      "detail": "status 201, availability OVERRIDDEN",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "two edits from one revision cannot overwrite each other",
+      "detail": "statuses 409/200, revision 1 -> 2, note \"writer two\"",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "three simultaneous publishes publish once and send one notification per shift",
+      "detail": "published 1, already 2, notifications +3, status PUBLISHED, unpublished shifts 0",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "publishing a published schedule again sends no new notifications",
+      "detail": "status 200, notifications 3 -> 3",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "a shift is created for the cancel test",
+      "detail": "status 201",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "two simultaneous cancels cancel once and notify once",
+      "detail": "statuses 200/404, shift CANCELLED, notifications 1",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "an open swap request for a cancelled shift is closed",
+      "detail": "offer 201, swap CANCELLED",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "manager employee list returns only this organization's employees",
+      "detail": "status 200, rows 3",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "a manager can create an employee",
+      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxhyj4kb00g8r52ennkncym2\",\"employeeCode\":\"NEW-1\",\"firstName\":\"Nora\",\"lastName\":\"New\",\"email\":\"nora.new@audit.test\"",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "a duplicate employee code is rejected",
+      "detail": "status 409",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "a manager can edit an employee",
+      "detail": "status 200, saved FULL_TIME/ON_LEAVE",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "another tenant cannot read an employee by id",
+      "detail": "status 404",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "another tenant cannot edit an employee by id",
+      "detail": "status 404",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "another tenant's employee list and CSV export exclude this employee",
+      "detail": "list status 200, csv rows header 3",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "CSV export contains exactly this organization's employees",
+      "detail": "status 200, rows 4, db 4",
+      "severity": "high"
+    },
+    {
+      "status": "pass",
+      "name": "another tenant cannot create a shift in this schedule",
+      "detail": "status 404",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "another tenant cannot edit this shift",
+      "detail": "status 404",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "another tenant cannot publish this schedule",
+      "detail": "status 404",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "another tenant cannot cancel this shift",
+      "detail": "status 404",
+      "severity": "critical"
+    },
+    {
+      "status": "pass",
+      "name": "no shift notification leaked to the other tenant",
+      "detail": "rows 0",
+      "severity": "critical"
+    }
+  ]
+}

@@ -216,8 +216,24 @@ async function main() {
   });
   check("employee creates a valid targeted give-away", createdGiveAway.status === 201, `status ${createdGiveAway.status}`);
 
+  // A shift that already has an open swap request must not be reused here:
+  // the eligibility probe needs a clean shift, or it fails on duplicate_request
+  // before the position/location rule is reached.
+  const busyShiftIds = (
+    await prisma.shiftSwapRequest.findMany({
+      where: { status: { in: ["PENDING", "ACCEPTED"] } },
+      select: { shiftId: true },
+    })
+  )
+    .map((row) => row.shiftId)
+    .concat(priyaShift.id);
   const priyaSecondShift = await prisma.shift.findFirst({
-    where: { employeeId: priyaEmployee.id, status: "SCHEDULED", startAt: { gt: new Date() }, id: { not: priyaShift.id } },
+    where: {
+      employeeId: priyaEmployee.id,
+      status: "SCHEDULED",
+      startAt: { gt: new Date() },
+      id: { notIn: busyShiftIds },
+    },
     orderBy: { startAt: "asc" },
   });
   const wrongPosition = await api(priya.cookie, "/api/swaps", {
@@ -233,7 +249,7 @@ async function main() {
     wrongPosition.status === 409 &&
       wrongPosition.body?.error?.code === "swap_invalid" &&
       Array.isArray(wrongPosition.body?.error?.details?.conflicts),
-    `status ${wrongPosition.status}`,
+    `status ${wrongPosition.status}, code ${wrongPosition.body?.error?.code}, message ${wrongPosition.body?.error?.message}`,
   );
 
   console.log("\nSwap workflow — acceptance and real reassignment");
@@ -1014,6 +1030,11 @@ async function main() {
   const storedBreak = await prisma.attendanceBreak.findFirst({ where: { attendanceId: storedRecord.id } });
   check("break history is retained after clock-out", storedBreak?.endedAt instanceof Date);
 
+  // The database now forbids overlapping scheduled shifts for one employee.
+  // This fixture's shift is finished, so cancel it before the next fixture
+  // creates a shift at an overlapping time for the same employee.
+  await prisma.shift.update({ where: { id: clockShift.id }, data: { status: "CANCELLED" } });
+
   console.log("\nAttendance — late arrival, duplicates and policy");
   const lateShift = await makeShift(mayaEmployeeRow.id, { startOffsetMinutes: -25, durationMinutes: 180 });
   const lateIn = await api(maya.cookie, "/api/attendance/clock-in", {
@@ -1049,7 +1070,9 @@ async function main() {
     `status ${policyUpdate.status}`,
   );
 
-  const earlyShift = await makeShift(devonEmployeeRow.id, { startOffsetMinutes: 60, durationMinutes: 120 });
+  // The seeded evening shift for this employee runs 22:00-03:00 UTC, so put
+  // the early-window probe after it. The rule is one scheduled shift at a time.
+  const earlyShift = await makeShift(devonEmployeeRow.id, { startOffsetMinutes: 8 * 60, durationMinutes: 120 });
   const earlyAttempt = await api(devon.cookie, "/api/attendance/clock-in", {
     method: "POST",
     body: JSON.stringify({ shiftId: earlyShift.id }),
@@ -1543,6 +1566,12 @@ async function main() {
     `status ${rejected.status}`,
   );
 
+  // One open session per employee is a database invariant. Close any earlier
+  // open fixture for this employee before creating the missing-punch case.
+  await prisma.attendanceRecord.updateMany({
+    where: { employeeId: priyaEmployee.id, clockOutAt: null },
+    data: { clockOutAt: new Date(`${timesheetPeriod.endDate}T13:00:00.000Z`) },
+  });
   const missingAttendance = await prisma.attendanceRecord.create({
     data: {
       organizationId: mayaEmployee.organizationId,

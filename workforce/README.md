@@ -71,7 +71,8 @@ service suite which needs the database only):
 npm run audit:api           # auth, RBAC matrix, tenant isolation, injection, XSS, CSRF, notifications, DB constraints
 npm run audit:concurrency   # races: clock-in, breaks, swap claim/approve, time-off decision, timesheet decisions, recalculation, journey
 npm run audit:service       # dedupe under 20 writers, retry policy, overtime/rounding, timezone and DST
-npm run audit:perf          # 200 employees, 4000 shifts: p50/p95, pages, pagination, after-the-fact availability
+npm run audit:scheduling    # employee/shift APIs: double booking, publish and cancel races, lost update, tenant isolation
+npm run audit:perf          # 200 employees, 4000 shifts: p50/p95, 12-way concurrency, pages, pagination
 npm run audit:queries       # Prisma query counts per request (needs PRISMA_LOG_QUERY=1 on the server)
 ```
 

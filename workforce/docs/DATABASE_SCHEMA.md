@@ -312,3 +312,18 @@ Adds `authorId` (nullable), `targetType` (`ALL` | `ROLE` | `LOCATION`, default
     keeps the delivery log.
 23. Target `ROLE` must be a known role and `LOCATION` must belong to the same
     organization. Both are validated on the server.
+
+### Shift invariants (migration `20261210160000_shift_no_overlap`)
+
+24. One employee cannot hold two `SCHEDULED` shifts whose `[startAt, endAt)`
+    ranges overlap. A partial GiST exclusion constraint
+    (`shift_employee_no_overlap`) enforces this with `btree_gist`; `CANCELLED`
+    shifts are exempt. The API returns 409 `double_booking` when it catches the
+    violation, and the database rejects a writer that bypasses the API.
+25. `endAt` must be later than `startAt` (`shift_ends_after_start` check).
+26. An edit carries an `expectedRevision`; the row is updated only when its
+    `revision` still matches, so one manager cannot overwrite another's change.
+    A successful edit increments `revision`.
+
+`startAt` and `endAt` are `TIMESTAMP(3)` holding UTC instants, which is why the
+constraint uses `tsrange`, not `tstzrange`.

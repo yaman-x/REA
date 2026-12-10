@@ -411,6 +411,90 @@ The result is stored on the shift (`availabilityStatus`, `availabilityNote`,
 the policy requires one. 200 → `{ shiftId, status, allowed, overrideApplied,
 conflicts, mode, message }`.
 
+## Employee management (`MANAGER` / `ADMIN` only)
+
+Every route resolves the organization from the session and filters by it. A
+foreign id returns 404 and changes nothing.
+
+### `GET /api/manage/employees`
+Query: `status`, `locationId`, `departmentId`, `search`, `page` (default 1),
+`perPage` (default 50, max 100). 200 → `{ rows, total, page, perPage,
+pageCount, options: { locations, departments, positions } }`.
+
+### `GET /api/manage/employees/:id`
+200 → one employee with location, department, position, manager, login role,
+locations, weekly availability and dated exceptions. 404 when the id is not in
+the caller's organization.
+
+### `POST /api/manage/employees`
+Body: `employeeCode`, `firstName`, `lastName` (required), `email`, `phone`,
+`hireDate` (YYYY-MM-DD), `employmentType` (`FULL_TIME` | `PART_TIME` |
+`CONTRACT` | `TEMPORARY`), `status` (`ACTIVE` | `ON_LEAVE` | `TERMINATED`),
+`displayTimezone`, `primaryLocationId`, `departmentId`, `positionId`,
+`managerId`, and optionally `createLogin: true` with `loginEmail`,
+`loginPassword` (10+ characters) and `loginRole`. Referenced ids must belong to
+the organization (404). A duplicate employee code or email is 409. 201 → the
+created employee.
+
+### `PATCH /api/manage/employees/:id`
+Any of the create fields except `createLogin`. An empty body is 400. 200 → the
+updated employee. A cross-tenant id is 404.
+
+### `GET /api/manage/employees/export`
+200 → `text/csv` with one row per employee in the caller's organization and an
+`X-Row-Count` header. `Content-Disposition: attachment`. Employees get 403.
+
+## Schedule builder (`MANAGER` / `ADMIN` only)
+
+### `GET /api/manage/schedules`
+Query: `locationId`, `from`, `to`. 200 → `{ schedules }`, newest week first, each
+with its location, status, `publishedAt` and shift count.
+
+### `POST /api/manage/schedules`
+Body: `{ locationId, weekStart }`. `weekStart` is normalised to the Monday of
+that week. A schedule already present for that location and week is 409. 201 →
+the draft schedule.
+
+### `POST /api/manage/schedules/:id/publish`
+Claims the draft row with a conditional update, stamps `publishedAt` on every
+shift that has none, and creates one `SCHEDULE_PUBLISHED` notification per
+future shift. Concurrent calls: one publishes, the others return
+`{ published: false, alreadyPublished: true }` and create nothing. A foreign id
+is 404.
+
+### `GET /api/manage/shifts?scheduleId=`
+200 → the schedule with its location and shifts, including manager notes,
+revision and availability state. Managers only.
+
+### `POST /api/manage/shifts`
+Body: `scheduleId`, `employeeId`, `startAt`, `endAt` (ISO date-times),
+`breakMinutes`, optional `departmentId`, `positionId`, `managerNotes`,
+`employeeNote`, and optional `override: true, note`. Rules:
+
+- 400 when the shift ends before it starts or is longer than 16 hours;
+- 409 `availability_conflict` when the organization policy blocks it and no
+  valid override is supplied;
+- 409 `double_booking` when the employee already has an overlapping
+  `SCHEDULED` shift; the database also enforces this;
+- 404 when the schedule, employee, department or position is from another
+  organization.
+
+201 → the shift. A shift created on a published schedule notifies the employee
+(`SHIFT_ASSIGNED`); a draft schedule stays silent until it is published.
+
+### `GET /api/manage/shifts/:id` and `PATCH /api/manage/shifts/:id`
+The patch accepts `startAt`, `endAt`, `breakMinutes`, `departmentId`,
+`positionId`, `managerNotes`, `employeeNote` and `expectedRevision`. The update
+is conditional on `revision`; a stale value is 409 `revision_conflict`, so one
+manager cannot overwrite another. Availability, double booking and the 16-hour
+limit are re-checked on every edit. Editing a published shift notifies the
+employee (`SHIFT_CHANGED`).
+
+### `POST /api/manage/shifts/:id/cancel`
+Claims the scheduled shift conditionally, marks open swap requests for it
+`CANCELLED` (with an event), and notifies the employee (`SHIFT_CANCELLED`).
+A second cancel is 409.
+
 ## Notifications (Phase 14)
 
 Every route is session-scoped to the caller's organization.

@@ -6,15 +6,14 @@ const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 8;
 const attempts = new Map<string, { count: number; resetAt: number }>();
 
+/**
+ * The limit counts failed sign-ins, not successful ones. A shared office IP
+ * would otherwise lock a legitimate user out after eight normal sign-ins.
+ */
 function enforceRateLimit(key: string) {
   const now = Date.now();
   const entry = attempts.get(key);
-  if (!entry || entry.resetAt < now) {
-    attempts.set(key, { count: 1, resetAt: now + WINDOW_MS });
-    return;
-  }
-  entry.count += 1;
-  if (entry.count > MAX_ATTEMPTS) {
+  if (entry && entry.resetAt > now && entry.count >= MAX_ATTEMPTS) {
     throw new ApiError(429, "Too many sign-in attempts. Try again in a few minutes.", "rate_limited");
   }
   if (attempts.size > 5000) {
@@ -22,6 +21,16 @@ function enforceRateLimit(key: string) {
       if (value.resetAt < now) attempts.delete(entryKey);
     }
   }
+}
+
+function recordFailure(key: string) {
+  const now = Date.now();
+  const entry = attempts.get(key);
+  if (!entry || entry.resetAt < now) {
+    attempts.set(key, { count: 1, resetAt: now + WINDOW_MS });
+    return;
+  }
+  entry.count += 1;
 }
 
 export const POST = withErrorHandling(async (request: Request) => {
@@ -45,8 +54,11 @@ export const POST = withErrorHandling(async (request: Request) => {
     : await verifyPassword(password, "scrypt$deadbeef$deadbeef");
 
   if (!user || !passwordValid || !user.employee || user.employee.status === "TERMINATED") {
+    recordFailure(`${ip}:${email}`);
     throw new ApiError(401, "Email or password is incorrect.", "invalid_credentials");
   }
+
+  attempts.delete(`${ip}:${email}`);
 
   await prisma.$transaction([
     prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }),

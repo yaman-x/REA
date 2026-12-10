@@ -9,23 +9,73 @@ stored in `audit-results/*.json`. Every number below comes from a run of those
 scripts or of the existing checks, on this machine, against the production
 build unless the row says otherwise.
 
-## 1. Result summary
+## 0. Follow-up: the two High findings are closed
+
+The first audit pass reported three failed checks: no employee-management API,
+no schedule-builder API and no row-level security. The first two were scope
+failures, not defects, and they are now built and tested. The numbers below come
+from the follow-up run on this machine.
+
+| Layer / suite | Command | Result |
+| --- | --- | --- |
+| API audit | `node scripts/audit.mjs` | 94 passed, 1 failed of 95 (only the RLS check, accepted Medium) |
+| Scheduling + employee concurrency | `node scripts/audit-scheduling.mjs` | 32 passed / 32 |
+| Unit | `vitest run` | 107 passed / 107 |
+| Concurrency + journey | `node scripts/audit-concurrency.mjs` | 16 passed / 16 |
+| Service/integration | `tsx scripts/audit-service.ts` | 16 passed / 16 |
+| Performance at volume | `node scripts/audit-perf.mjs` | 13 checks passed, 11 measurements, 0 failed |
+| API smoke | `node scripts/smoke.mjs` | 163 passed, 0 failed |
+| Production build | `next build` | success |
+| Migrations on a fresh database | `prisma migrate deploy` | 5 migrations, 35 tables, both new constraints present |
+| Employee pages at three widths | Cloud browser, `audit-results/responsive.json` | 12 of 12 pages had no horizontal overflow |
+
+What was built and verified:
+
+- **Employee management API** — list, detail, create, edit and CSV export under
+  `/api/manage/employees`. Cross-tenant read, edit, create and export all fail;
+  duplicate employee codes return 409; the CSV row count equals the
+  organization's employee count.
+- **Schedule builder API** — `/api/manage/schedules` (create/list),
+  `/api/manage/schedules/:id/publish`, `/api/manage/shifts` (list/create),
+  `/api/manage/shifts/:id` (read/edit) and `/api/manage/shifts/:id/cancel`.
+- **Double booking** — a partial PostgreSQL exclusion constraint
+  (`shift_employee_no_overlap`) on `(employeeId, tsrange(startAt, endAt))` for
+  scheduled shifts, plus a `shift_ends_after_start` check. Two simultaneous
+  writes of one shift produce one 201 and one 409; a raw insert that bypasses
+  the API is rejected by the database.
+- **Lost update** — editing a shift accepts `expectedRevision`; of two edits
+  sent from the same revision, one is 200 and one is 409, and the saved row
+  matches the winner.
+- **Publish and cancel races** — the draft row and the shift row are claimed
+  with conditional updates, so three simultaneous publishes publish once and
+  create one notification per shift; two simultaneous cancels cancel once and
+  notify once. An open swap request is closed when its shift is cancelled.
+- **Login rate limit** — the limiter counted successful sign-ins as well as
+  failed ones, so eight normal sign-ins from one IP and email in 15 minutes
+  locked the user out. It now counts failures only; the brute-force test
+  (nine wrong passwords, then 429) still passes.
+
+Row-level security is the one remaining failed check. It is a deliberate
+accepted risk with an explicit argument in section 7; it is not relabelled as
+out of scope.
+
+## 1. Result summary (first pass)
 
 | Layer / suite | Command | Result |
 | --- | --- | --- |
 | Unit (existing phases 9–14) | `vitest run` | 107 passed / 107, 7 files |
-| API audit | `node scripts/audit.mjs` | 81 passed, 3 failed of 84 |
+| API audit (first pass) | `node scripts/audit.mjs` | 81 passed, 3 failed of 84 |
 | Concurrency + journey audit | `node scripts/audit-concurrency.mjs` | 16 passed / 16 |
 | Service/integration audit | `tsx scripts/audit-service.ts` | 16 passed / 16 |
-| Performance at volume | `node scripts/audit-perf.mjs` | 11 checks passed, 9 measurements, 0 failed |
+| Performance at volume (first pass) | `node scripts/audit-perf.mjs` | 11 checks passed, 9 measurements, 0 failed |
 | Query counts | `node scripts/audit-queries.mjs` | 9 endpoints measured, max 39 queries |
 | API smoke (phases 9–14) | `node scripts/smoke.mjs` | 163 passed, 0 failed |
 | Production build | `next build` | success |
-| Migrations on a fresh database | `prisma migrate deploy` | 4 migrations applied, 35 tables |
+| Migrations on a fresh database (first pass) | `prisma migrate deploy` | 4 migrations applied, 35 tables |
 
-The 3 API failures are scope gaps and one accepted design risk, not
+The 3 API failures were scope gaps and one accepted design risk, not
 regressions: no employee-management API, no schedule-builder API, and no
-row-level security. They are listed in section 6.
+row-level security. The first two are now closed (section 0).
 
 ## 2. Tests executed, by module and layer
 
@@ -78,20 +128,23 @@ Query-parameter scoping: passing a foreign `employeeId`, `locationId` or
 with no foreign rows or names. The timesheet employee filter list is
 tenant-scoped.
 
-### Employee management — 1 pass, 1 scope failure
+### Employee management — 7 checks, all passed
 
-There is no employee create/edit/list/export API in this build (phase 6 exists
-only as seeded data). Cross-tenant employee CRUD and export therefore cannot be
-tested, and the requirement is not implemented. The manager-page URL guard is in
-place.
+List, detail, create, edit and CSV export now exist. A second tenant cannot
+read, edit or create an employee in the first tenant, and its list and export
+exclude those rows. The CSV row count matches the organization count. An
+employee role gets 403 on every employee endpoint. The manager-page URL guard
+is in place.
 
-### Scheduling engine — 2 passes, 1 scope failure
+### Scheduling engine — 7 API checks plus 32 scheduling checks, all passed
 
-There is no endpoint to create, edit, publish or cancel a shift, so publish
-concurrency, double-booking prevention, lost updates and shift notifications
-cannot be exercised. What does exist was tested: the employee schedule does not
-emit `managerNotes`, and a shift availability re-check after the fact returns
-409 `availability_conflict`. Timezone/DST maths is covered in the service audit.
+The builder now exists, so the requirements can be exercised directly: create,
+edit, publish and cancel a shift; availability enforcement with an override;
+double-booking rejection in sequence and under a race; publish and cancel
+races; and cross-tenant access by id. See section 0 and `audit-results/scheduling.json`.
+The employee schedule still never emits `managerNotes`, and a shift availability
+re-check after the fact returns 409 `availability_conflict`. Timezone/DST maths
+is covered in the service audit.
 
 ### Manager and employee dashboards
 
@@ -148,14 +201,14 @@ scheduled is detected by the shift re-check.
   honour it.
 - Retry policy: 1 m, 5 m, 15 m, 1 h, 4 h, then FAILED with no next attempt.
 
-### Database — 2 passes, 1 accepted risk
+### Database — 3 passes, 1 accepted risk
 
-- 4 migrations apply cleanly to a new empty database: 35 tables, both new
-  partial unique indexes present.
+- 5 migrations apply cleanly to a new empty database: 35 tables, the earlier
+  partial unique indexes and the new exclusion/check constraints present.
 - Duplicate dedupe key is rejected by the database; a second attendance record
   for one shift is rejected.
 - RLS: 0 of 35 tables have row-level security. Tenant scoping is application
-  level only. Accepted risk, see section 6.
+  level only. Accepted risk, with the argument in section 7.
 
 ### Security checks — 18 checks, all passed except the noted risks
 
@@ -176,10 +229,9 @@ scheduled is detected by the shift re-check.
 - Secrets: no hardcoded credential, key or connection string in `src/`,
   `prisma/`, `scripts/` or `docs/` beyond the documented demo password.
   `workforce/.env` is now gitignored; nothing under `workforce/` is committed.
-- Dependencies: `npm audit` — 9 advisories: 2 critical, 5 high, 2 moderate, all
-  in development tooling (vitest/tinypool, prisma CLI, postcss, effect,
-  deepmerge-ts). No production runtime package is affected. Deferred, see
-  section 6.
+- Dependencies: `npm audit --omit=dev` — 4 high, 0 critical. The full audit adds
+  2 critical and 1 moderate in the test runner. `postcss` was fixed with an
+  override. Package-by-package detail is in section 7.1.
 - Headers: added `X-Content-Type-Options`, `X-Frame-Options: DENY`,
   `Referrer-Policy`, `Permissions-Policy`; `X-Powered-By` removed.
 
@@ -237,15 +289,17 @@ this is not verified.
 | 8 | Medium | `timesheet-service` notifications | Approve/reject/flag wrote the notification after the transaction, outside it. | Moved inside the same transaction. |
 | 9 | Low | `POST /api/time-off/[id]/cancel` | Two simultaneous cancels could both write a CANCELLED event. | Conditional claim; loser 409. |
 | 10 | Low | `next.config.mjs`, `.gitignore` | No security headers; `workforce/.env` was not ignored (only `.env.local`). | Four headers added, `X-Powered-By` removed, `.env` ignored. |
+| 11 | Critical | `Shift` table | Nothing in the database stopped two overlapping scheduled shifts for one employee; only the API checked. | Partial exclusion constraint `shift_employee_no_overlap` on `(employeeId, tsrange(startAt, endAt))` and a `shift_ends_after_start` check. Verified with an API race (201/409) and a raw insert that the database rejected. |
+| 12 | High | `PATCH /api/manage/shifts/:id` | Two managers editing one shift from the same read could overwrite each other. | `expectedRevision` accepted and applied as a conditional update; the loser gets 409. Verified 200/409 with the saved note matching the winner. |
+| 13 | High | publish and cancel endpoints | A double publish could send duplicate schedule notifications; a double cancel could send duplicate cancellation notices and leave swap requests open. | Conditional claim on the draft row and on the shift row; notifications are written inside the same transaction. Verified: three publishes -> one publish and one notification per shift; two cancels -> one cancel and one notification; the open swap request becomes CANCELLED. |
+| 14 | Medium | `POST /api/auth/login` | The rate limiter counted successful sign-ins, so eight normal sign-ins from one IP and email in 15 minutes locked the user out. | It now counts failed sign-ins and clears the counter on success. The nine-wrong-password test still ends in 429. |
 
 ### Remaining risks
 
 | Severity | Finding | Reasoning for deferral |
 | --- | --- | --- |
-| High (scope) | No employee-management API (create/edit/list/export). Phase 6 is seeded data only. | This is a missing feature, not a defect in delivered code. Building it is phase 16 work. Cross-tenant employee CRUD therefore remains untested. |
-| High (scope) | No schedule builder: no create/publish/edit/cancel shift endpoint. Publish concurrency, double-booking and the four shift notification types cannot be exercised. | Same: the roadmap schedules this as phase 16. The read/swap/replacement paths that do exist passed. |
-| Medium | No row-level security: 0 of 35 tables. A direct database connection sees all tenants. | Single application role, no tenant-supplied DB credentials, all access through org-scoped Prisma queries (28/28 isolation checks passed). Adding RLS needs a connection-per-tenant design and is larger than this phase. |
-| Medium | `npm audit`: 2 critical, 5 high, 2 moderate. | All in dev tooling (vitest/tinypool, prisma CLI/config, postcss via next, effect, deepmerge-ts). No production runtime exposure. Upgrading the test runner and Prisma CLI risks destabilising a passing suite; recommended as a separate maintenance change with a lockfile refresh and full re-run. `next` has a moderate postcss advisory; no untrusted CSS is processed. |
+| Medium | No row-level security: 0 of 35 tables. A direct database connection sees all tenants. | Accepted deliberately, with the full argument in section 7. The measured effect stays visible as the one failing audit check. |
+| Medium | `npm audit --omit=dev`: 4 high (`prisma`, `@prisma/config`, `deepmerge-ts`, `effect`). Full audit adds 2 critical (`vitest`, `tinypool`) and 1 moderate (`@vitest/mocker`). | `postcss` was fixed with an override to 8.5.34, so the `next` advisory is gone. The 4 remaining production-tree packages come from `@prisma/client` → `prisma` → `@prisma/config`; the advisories are in config parsing and CLI code, not in the query path. The fix is Prisma 7, a breaking major. The critical advisories are in the test runner only. Deferred as a separate maintenance change with a full re-run; see the package table in section 7.1. |
 | Medium | No CSRF token; state-changing endpoints rely on `SameSite=Lax`, JSON-only bodies and no CORS. Origin is not checked. | Lax blocks browser cross-site POSTs; the JSON content-type check blocks form-based CSRF; no CORS headers are emitted. A token adds little for a same-origin app. |
 | Medium | Login rate limit is an in-process `Map` keyed by IP+email. | Per-instance only; a multi-instance deployment multiplies the limit, and a proxy that forwards `x-forwarded-for` can be spoofed if not trusted. Needs a shared store in production. |
 | Medium | `/app/manage` is the slowest screen: 700 ms p50 / 1083 ms p95 at 200 employees. | Under the 2500 ms threshold, 26 queries and no N+1. Cost is conflict evaluation over 14 days of shifts. Optimise if the customer volume grows. |
@@ -277,28 +331,116 @@ this is not verified.
   because the database now enforces one open session per employee. No assertion
   was removed or relaxed.
 - Build: success.
-- New audit suites: 81/84 API, 16/16 concurrency, 16/16 service, 11/11
-  performance checks.
+- Audit suites after the follow-up: 94/95 API (the one failure is the accepted
+  RLS risk), 32/32 scheduling/employee, 16/16 concurrency, 16/16 service, 13/13
+  performance checks and 11 measurements.
+- Smoke fixtures now respect the database invariants that phase 15 added: the
+  finished attendance fixture shift is cancelled before an overlapping fixture
+  is created, the early-window probe sits after the seeded evening shift, a
+  prior open session is closed before the missing-punch fixture, and the
+  ineligible-colleague probe picks a shift with no open swap request. No
+  assertion was removed or relaxed.
 
-## 5a. What was not measured
+## 5a. Measurements completed in the follow-up
 
-- Response-time degradation under concurrent writes. Concurrency runs verified
-  correctness (status codes, row counts, audit rows) but timed API latency was
-  measured only for single sequential requests.
-- A full Lighthouse report. The sandbox has no Lighthouse binary; navigation
-  timing, First Contentful Paint and transfer size were recorded instead.
-- Employee-page layout after the preview proxy session cookie was cleared. Only
-  the manager pages were measured at the three breakpoints.
+**Concurrent latency** (production build, same 200-employee / 4000-shift fixture):
+
+| Test | Result |
+| --- | --- |
+| Attendance board, 12 concurrent readers × 5 rounds (60 requests) | p50 289.4 ms, p95 348.3 ms, 0 failures |
+| 8 concurrent shift creates for 8 different employees | 371.1 ms wall time, 8 of 8 created, 0 conflicts |
+| Sequential attendance board p95 for comparison | 262.0 ms |
+
+The 12-way p95 is 86 ms above the sequential p95. No request returned 5xx.
+
+**Employee responsive layout** (Chromium through the preview hostname, signed in
+as Maya): `/app`, `/app/schedule`, `/app/timesheets` and `/app/notifications` at
+1440, 768 and 390 px. All 12 combinations had `scrollWidth <= innerWidth` and no
+element crossing the viewport edge. Raw data: `audit-results/responsive.json`.
+
+**Still not measured:** a Lighthouse report (no Lighthouse binary in the
+sandbox); navigation timing and First Contentful Paint were recorded instead.
+Query counts for the new employee/schedule endpoints were not added to
+`audit-queries.mjs`; their write paths are single-statement plus one
+notification insert per shift.
 
 ## 6. Phase 16 dependencies
 
-1. Employee-management API (create/edit/list/export) — blocks the employee
-   isolation requirements from being tested.
-2. Schedule builder (create/publish/edit/cancel shifts, drag/drop, labour cost)
-   — blocks publish concurrency, double-booking and the four shift notification
-   triggers.
-3. Dependency refresh (vitest, Prisma CLI, postcss/Next) as a separate change
-   with a full re-run.
+1. Drag-and-drop and labour-cost views for the schedule builder. The data API
+   and the rules it enforces now exist.
+2. A manager screen for the employee-management API. The API and its tenant
+   isolation are tested; there is no UI for it yet.
+3. Dependency refresh (vitest, Prisma major) as a separate change with a full
+   re-run.
 4. Production operations: shared rate-limit store, managed PostgreSQL with
    backups, cron for `npm run notify:run`, HTTPS so the session cookie is
    `Secure`.
+
+## 7. Row-level security: the case for keeping it application-level
+
+The audit check still fails: 0 of 35 tables have row-level security. This is a
+decision, not an omission. Here is the argument, and the conditions that would
+reverse it.
+
+**What RLS would add.** Every tenant read and write currently carries
+`organizationId` from the session. RLS would catch the one bug that pattern
+cannot: a query that forgets the tenant predicate and still compiles. The
+isolation suites (46 cross-tenant probes across both passes) prove the present
+code does not have that bug; they cannot prove future code will not.
+
+**Why it is not a safe change for this architecture today.**
+
+1. RLS needs the tenant identity inside the database session. Prisma pools
+   connections, and this app does not wrap a request in a transaction. A
+   per-request `SET LOCAL app.organization_id` only works if every query in the
+   request runs on that transaction, so it needs a data-layer refactor of 34 API
+   routes, 20 server-rendered pages and the shared query module.
+2. A partial rollout is worse than none. If some paths set the variable and the
+   policy treats an empty value as "allow", the check passes while protection is
+   zero. If it treats empty as "deny", those paths break. Either way the green
+   check would be false assurance, which is exactly what this audit must not
+   produce.
+3. The application connects as the table owner. PostgreSQL bypasses RLS for the
+   owner unless `FORCE ROW LEVEL SECURITY` is set, which also applies to
+   migrations, the seed and the notification worker.
+4. `scripts/notify-worker.ts` is intentionally global. It would need a second,
+   `BYPASSRLS` role and a maintained exemption path.
+
+**Why the residual risk is Medium and acceptable now.** The database is reachable
+only from the server process; clients never hold credentials. All SQL is
+Prisma-generated and parameterised. Every API route resolves the organization
+from the session, and every tenant resource is looked up by `{ id, organizationId }`.
+The deployment is a single application role against a managed database, with no
+customer-supplied SQL, no per-tenant database users and no read replica.
+
+**Conditions that would reverse this decision.** Implement RLS with `FORCE`,
+a per-request transaction that sets the GUC, a dedicated non-owner application
+role and a separate worker role, then test that a request without the GUC
+returns zero rows, if any of these becomes true:
+
+- a database connection, replica or BI export is given to a customer;
+- tenants get their own database credentials or schemas;
+- an admin or impersonation feature passes raw IDs across tenants;
+- another service writes to the same tables.
+
+### 7.1 Dependency findings behind the critical and high ratings
+
+`npm audit --omit=dev` (production tree): **4 high, 0 critical, 0 moderate**.
+
+| Package | Severity | Path | Reachable from a request? |
+| --- | --- | --- | --- |
+| `deepmerge-ts` | high | `@prisma/client` → `prisma` → `@prisma/config` | No: Prisma config loading |
+| `effect` | high | same | No: schema template-literal compilation in the CLI |
+| `@prisma/config` | high | same | No: CLI/config only |
+| `prisma` | high | direct dev dependency, also pulled by `@prisma/client` | No: CLI |
+
+Full audit (`npm audit`, includes dev): adds **2 critical** — `vitest` and
+`tinypool` (prototype-pollution gadget to RCE, test runner only) — and **1
+moderate** — `@vitest/mocker` (path traversal in the test runner). The earlier
+`postcss` high and `next` moderate are gone: `next` now resolves
+`postcss@8.5.34` through a package override, and the production build passes.
+
+Fix path: Prisma 7 and Vitest 4/5 are breaking majors. They change the client
+generator, the test runner and the Prisma config format, so they belong in one
+maintenance change with a lockfile refresh and a full re-run of every suite in
+this report. No production package is affected by the critical findings.

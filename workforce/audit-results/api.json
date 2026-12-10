@@ -1,13 +1,13 @@
 {
   "summary": {
-    "total": 84,
-    "pass": 81,
-    "fail": 3,
+    "total": 95,
+    "pass": 94,
+    "fail": 1,
     "skip": 0,
     "critical": 0,
-    "high": 2,
-    "medium": 0,
-    "low": 1
+    "high": 0,
+    "medium": 1,
+    "low": 0
   },
   "results": [
     {
@@ -35,7 +35,7 @@
       "section": "authentication",
       "status": "pass",
       "name": "session cookie is HttpOnly, SameSite=Lax and path-scoped",
-      "detail": "wf_session=<token>; Path=/; Expires=Fri, 11 Dec 2026 02:36:18 GMT; Max-Age=43200; Secure; HttpOnly; SameSite=lax",
+      "detail": "wf_session=<token>; Path=/; Expires=Fri, 11 Dec 2026 07:46:53 GMT; Max-Age=43200; HttpOnly; SameSite=lax",
       "severity": null
     },
     {
@@ -328,7 +328,7 @@
       "section": "sql-injection",
       "status": "pass",
       "name": "injection through filter query parameters does not error or drop data",
-      "detail": "{\"payPeriods\":3,\"attendance\":30,\"notifications\":67}",
+      "detail": "{\"payPeriods\":3,\"attendance\":27,\"notifications\":17}",
       "severity": null
     },
     {
@@ -426,7 +426,7 @@
       "section": "notifications",
       "status": "pass",
       "name": "notification pagination returns a different page",
-      "detail": "page1 15 rows, page2 6",
+      "detail": "page1 11 rows, page2 0",
       "severity": null
     },
     {
@@ -440,7 +440,7 @@
       "section": "notifications",
       "status": "pass",
       "name": "running the reminder job twice creates no duplicate reminders",
-      "detail": "7 -> 7 (run1 created 0, run2 created 0)",
+      "detail": "3 -> 3 (run1 created 2, run2 created 0)",
       "severity": null
     },
     {
@@ -454,7 +454,14 @@
       "section": "notifications",
       "status": "pass",
       "name": "failed deliveries are surfaced to managers",
-      "detail": "no seeded failure",
+      "detail": "failed id present=true",
+      "severity": null
+    },
+    {
+      "section": "notifications",
+      "status": "pass",
+      "name": "manual retry delivers a failed notification",
+      "detail": "200, status DELIVERED",
       "severity": null
     },
     {
@@ -468,8 +475,15 @@
       "section": "database",
       "status": "fail",
       "name": "row-level security is enabled on tenant tables",
-      "detail": "0 of 35 tables have RLS; scoping is application-only",
-      "severity": "low"
+      "detail": "0 of 35 tables have RLS; tenant scoping is application-level only. Accepted risk with reasoning in docs/PHASE15_AUDIT.md section 7.",
+      "severity": "medium"
+    },
+    {
+      "section": "database",
+      "status": "pass",
+      "name": "the database enforces one non-overlapping scheduled shift per employee",
+      "detail": "shift_employee_no_overlap present",
+      "severity": null
     },
     {
       "section": "database",
@@ -487,10 +501,45 @@
     },
     {
       "section": "employee-management",
-      "status": "fail",
-      "name": "employee create/edit and employee list endpoints",
-      "detail": "No employee management API exists in this build, so cross-tenant create/edit/export cannot be exercised. Phase 6 is only present as seeded data.",
-      "severity": "high"
+      "status": "pass",
+      "name": "a manager can create an employee",
+      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxhyxnht00iyr5cmkgemf5jg\",\"employeeCode\":\"AUDIT-1796932029172\",\"firstName\":\"Audit\",\"lastName\":",
+      "severity": null
+    },
+    {
+      "section": "employee-management",
+      "status": "pass",
+      "name": "the employee list is scoped to the manager's organization",
+      "detail": "status 200, rows 9",
+      "severity": null
+    },
+    {
+      "section": "employee-management",
+      "status": "pass",
+      "name": "a manager can edit an employee",
+      "detail": "status 200",
+      "severity": null
+    },
+    {
+      "section": "employee-management",
+      "status": "pass",
+      "name": "another tenant cannot read, edit or create an employee here",
+      "detail": "read 404, patch 404, create 404",
+      "severity": null
+    },
+    {
+      "section": "employee-management",
+      "status": "pass",
+      "name": "employee CSV export contains exactly this organization's rows",
+      "detail": "status 200, rows 9, db 9",
+      "severity": null
+    },
+    {
+      "section": "employee-management",
+      "status": "pass",
+      "name": "an employee cannot export the employee list",
+      "detail": "status 403",
+      "severity": null
     },
     {
       "section": "employee-management",
@@ -501,16 +550,44 @@
     },
     {
       "section": "scheduling",
-      "status": "fail",
-      "name": "shift create / publish / cancel endpoints",
-      "detail": "The schedule builder does not exist: there is no API to create, publish, edit or cancel a shift, so publish concurrency, double-booking prevention and DST shift creation cannot be tested. Only existing published shifts can be swapped or replaced.",
-      "severity": "high"
+      "status": "pass",
+      "name": "a manager can create a draft schedule",
+      "detail": "status 201",
+      "severity": null
     },
     {
       "section": "scheduling",
       "status": "pass",
-      "name": "seed contains published shifts to test read-side scoping",
-      "detail": null,
+      "name": "a manager can add a shift to a schedule",
+      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxhyxo6z00j4r5cmmjzvlh6v\",\"organizationId\":\"cmxhyx90k0000r5ljun6v0j6l\",\"scheduleId\":\"cmxhyxo4i00j0r5cmozedhwe8\",\"e",
+      "severity": null
+    },
+    {
+      "section": "scheduling",
+      "status": "pass",
+      "name": "a second overlapping shift is rejected",
+      "detail": "status 409, code double_booking",
+      "severity": null
+    },
+    {
+      "section": "scheduling",
+      "status": "pass",
+      "name": "a manager can publish the schedule",
+      "detail": "status 200",
+      "severity": null
+    },
+    {
+      "section": "scheduling",
+      "status": "pass",
+      "name": "a manager can cancel the shift",
+      "detail": "status 200",
+      "severity": null
+    },
+    {
+      "section": "scheduling",
+      "status": "pass",
+      "name": "another tenant cannot add a shift to this schedule",
+      "detail": "status 404",
       "severity": null
     },
     {
@@ -566,7 +643,7 @@
       "section": "attendance",
       "status": "pass",
       "name": "fixture employee can clock in to the audit shift",
-      "detail": "status 201 {\"ok\":true,\"data\":{\"attendanceId\":\"cmxhntxm001but576io69dgz6\",\"shiftId\":\"cmxhntw0a001lt506qs69sb9c\",\"clockInAt\":\"2026-12",
+      "detail": "status 201 {\"ok\":true,\"data\":{\"attendanceId\":\"cmxhyxp7g00jir5cm8fnm2sug\",\"shiftId\":\"cmxhyxaru001lr5m85x2d5f0f\",\"clockInAt\":\"2026-12",
       "severity": null
     },
     {

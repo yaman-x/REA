@@ -15,13 +15,13 @@
     {
       "status": "pass",
       "name": "two simultaneous break starts create exactly one active break",
-      "detail": "statuses 409/201, open 1",
+      "detail": "statuses 201/409, open 1",
       "severity": "high"
     },
     {
       "status": "pass",
       "name": "open give-away is created",
-      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxhn759z00e8t5y890ucijdc\",\"status\":\"PENDING\",\"requestType\":\"GIVE_AWAY\",\"message\":\"Offer posted",
+      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxhy0adk00u9r5355lgnix20\",\"status\":\"PENDING\",\"requestType\":\"GIVE_AWAY\",\"message\":\"Offer posted",
       "severity": "high"
     },
     {
@@ -63,13 +63,13 @@
     {
       "status": "pass",
       "name": "two simultaneous approvals of one timesheet approve it once",
-      "detail": "statuses 409/200, APPROVED audit rows 1",
+      "detail": "statuses 200/409, APPROVED audit rows 1",
       "severity": "high"
     },
     {
       "status": "pass",
       "name": "approve and reject at the same time cannot both succeed",
-      "detail": "statuses 409/200, final REJECTED",
+      "detail": "statuses 200/409, final APPROVED",
       "severity": "critical"
     },
     {

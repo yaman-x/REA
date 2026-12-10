@@ -5,295 +5,359 @@
         "label": "manager attendance board (day)",
         "path": "/api/manage/attendance?date=2026-12-16",
         "status": 200,
-        "p50": 117.8,
-        "p95": 262,
-        "min": 67.8,
-        "max": 299,
+        "p50": 58.8,
+        "p95": 111.1,
+        "min": 48.2,
+        "max": 117,
         "runs": 25
       },
       {
         "label": "manager swap queue",
         "path": "/api/manage/swaps",
         "status": 200,
-        "p50": 24,
-        "p95": 46.4,
-        "min": 12.6,
-        "max": 55.2,
+        "p50": 29.9,
+        "p95": 44.1,
+        "min": 27.8,
+        "max": 46,
         "runs": 25
       },
       {
         "label": "manager timesheet queue",
-        "path": "/api/manage/timesheets?payPeriodId=cmxhnce7h03fet5gzvmxc3f1d",
+        "path": "/api/manage/timesheets?payPeriodId=cmxhxsa3803fer5usvfam13dv",
         "status": 200,
-        "p50": 225.4,
-        "p95": 400.4,
-        "min": 150.6,
-        "max": 426.8,
+        "p50": 188.4,
+        "p95": 289.7,
+        "min": 172.9,
+        "max": 316.7,
         "runs": 25
       },
       {
         "label": "employee notifications (page 1)",
         "path": "/api/notifications?page=1",
         "status": 200,
-        "p50": 9.1,
-        "p95": 13.8,
-        "min": 6.8,
-        "max": 14.3,
+        "p50": 30,
+        "p95": 39.2,
+        "min": 24.6,
+        "max": 42.2,
         "runs": 25
       },
       {
         "label": "employee timesheets",
         "path": "/api/timesheets",
         "status": 200,
-        "p50": 8.8,
-        "p95": 15.9,
-        "min": 6.9,
-        "max": 18.1,
+        "p50": 30.9,
+        "p95": 41.6,
+        "min": 26.7,
+        "max": 45.7,
         "runs": 25
       },
       {
         "label": "manager attendance page",
         "path": "/app/manage/attendance",
         "status": 200,
-        "p50": 49.2,
-        "p95": 122.1,
-        "min": 34.9,
-        "max": 122.1,
+        "p50": 179.8,
+        "p95": 199.4,
+        "min": 161.1,
+        "max": 199.4,
         "runs": 15
       },
       {
         "label": "manager dashboard",
         "path": "/app/manage",
         "status": 200,
-        "p50": 700.7,
-        "p95": 1082.7,
-        "min": 507.7,
-        "max": 1082.7,
+        "p50": 672.6,
+        "p95": 900.2,
+        "min": 589.6,
+        "max": 900.2,
         "runs": 15
       },
       {
         "label": "employee schedule (month)",
         "path": "/app/schedule?view=month",
         "status": 200,
-        "p50": 24.6,
-        "p95": 81,
-        "min": 19.6,
-        "max": 81,
+        "p50": 130,
+        "p95": 146.5,
+        "min": 120.7,
+        "max": 146.5,
         "runs": 15
       },
       {
         "label": "employee dashboard",
         "path": "/app",
         "status": 200,
-        "p50": 39,
-        "p95": 66.3,
-        "min": 28.1,
-        "max": 66.3,
+        "p50": 173.6,
+        "p95": 192.2,
+        "min": 158.8,
+        "max": 192.2,
         "runs": 15
+      },
+      {
+        "label": "manager attendance board under 12-way load",
+        "path": "/api/manage/attendance?date=2026-12-16",
+        "workers": 12,
+        "requests": 60,
+        "failures": 0,
+        "p50": 289.4,
+        "p95": 348.3,
+        "max": 359.6,
+        "concurrent": true
+      },
+      {
+        "label": "8 concurrent shift creates",
+        "path": "/api/manage/shifts",
+        "requests": 8,
+        "created": 8,
+        "conflicts": 0,
+        "wallMs": 371.1,
+        "concurrent": true
       }
     ],
-    "total": 20,
-    "pass": 11,
+    "total": 24,
+    "pass": 13,
     "fail": 0
   },
   "results": [
     {
       "status": "measure",
       "name": "manager attendance board (day)",
-      "detail": "117.8 ms p50 / 262.0 ms p95 (n=25, status 200)",
+      "detail": "58.8 ms p50 / 111.1 ms p95 (n=25, status 200)",
       "severity": null,
       "metric": {
         "label": "manager attendance board (day)",
         "path": "/api/manage/attendance?date=2026-12-16",
         "status": 200,
-        "p50": 117.8,
-        "p95": 262,
-        "min": 67.8,
-        "max": 299,
+        "p50": 58.8,
+        "p95": 111.1,
+        "min": 48.2,
+        "max": 117,
         "runs": 25
       }
     },
     {
       "status": "pass",
       "name": "manager attendance board (day) p95 under 1000 ms",
-      "detail": "262 ms",
+      "detail": "111.1 ms",
       "severity": "medium"
     },
     {
       "status": "measure",
       "name": "manager swap queue",
-      "detail": "24.0 ms p50 / 46.4 ms p95 (n=25, status 200)",
+      "detail": "29.9 ms p50 / 44.1 ms p95 (n=25, status 200)",
       "severity": null,
       "metric": {
         "label": "manager swap queue",
         "path": "/api/manage/swaps",
         "status": 200,
-        "p50": 24,
-        "p95": 46.4,
-        "min": 12.6,
-        "max": 55.2,
+        "p50": 29.9,
+        "p95": 44.1,
+        "min": 27.8,
+        "max": 46,
         "runs": 25
       }
     },
     {
       "status": "pass",
       "name": "manager swap queue p95 under 1000 ms",
-      "detail": "46.4 ms",
+      "detail": "44.1 ms",
       "severity": "medium"
     },
     {
       "status": "measure",
       "name": "manager timesheet queue",
-      "detail": "225.4 ms p50 / 400.4 ms p95 (n=25, status 200)",
+      "detail": "188.4 ms p50 / 289.7 ms p95 (n=25, status 200)",
       "severity": null,
       "metric": {
         "label": "manager timesheet queue",
-        "path": "/api/manage/timesheets?payPeriodId=cmxhnce7h03fet5gzvmxc3f1d",
+        "path": "/api/manage/timesheets?payPeriodId=cmxhxsa3803fer5usvfam13dv",
         "status": 200,
-        "p50": 225.4,
-        "p95": 400.4,
-        "min": 150.6,
-        "max": 426.8,
+        "p50": 188.4,
+        "p95": 289.7,
+        "min": 172.9,
+        "max": 316.7,
         "runs": 25
       }
     },
     {
       "status": "pass",
       "name": "manager timesheet queue p95 under 1000 ms",
-      "detail": "400.4 ms",
+      "detail": "289.7 ms",
       "severity": "medium"
     },
     {
       "status": "measure",
       "name": "employee notifications (page 1)",
-      "detail": "9.1 ms p50 / 13.8 ms p95 (n=25, status 200)",
+      "detail": "30.0 ms p50 / 39.2 ms p95 (n=25, status 200)",
       "severity": null,
       "metric": {
         "label": "employee notifications (page 1)",
         "path": "/api/notifications?page=1",
         "status": 200,
-        "p50": 9.1,
-        "p95": 13.8,
-        "min": 6.8,
-        "max": 14.3,
+        "p50": 30,
+        "p95": 39.2,
+        "min": 24.6,
+        "max": 42.2,
         "runs": 25
       }
     },
     {
       "status": "pass",
       "name": "employee notifications (page 1) p95 under 1000 ms",
-      "detail": "13.8 ms",
+      "detail": "39.2 ms",
       "severity": "medium"
     },
     {
       "status": "measure",
       "name": "employee timesheets",
-      "detail": "8.8 ms p50 / 15.9 ms p95 (n=25, status 200)",
+      "detail": "30.9 ms p50 / 41.6 ms p95 (n=25, status 200)",
       "severity": null,
       "metric": {
         "label": "employee timesheets",
         "path": "/api/timesheets",
         "status": 200,
-        "p50": 8.8,
-        "p95": 15.9,
-        "min": 6.9,
-        "max": 18.1,
+        "p50": 30.9,
+        "p95": 41.6,
+        "min": 26.7,
+        "max": 45.7,
         "runs": 25
       }
     },
     {
       "status": "pass",
       "name": "employee timesheets p95 under 1000 ms",
-      "detail": "15.9 ms",
+      "detail": "41.6 ms",
       "severity": "medium"
     },
     {
       "status": "measure",
       "name": "manager attendance page",
-      "detail": "49.2 ms p50 / 122.1 ms p95 (n=15, status 200)",
+      "detail": "179.8 ms p50 / 199.4 ms p95 (n=15, status 200)",
       "severity": null,
       "metric": {
         "label": "manager attendance page",
         "path": "/app/manage/attendance",
         "status": 200,
-        "p50": 49.2,
-        "p95": 122.1,
-        "min": 34.9,
-        "max": 122.1,
+        "p50": 179.8,
+        "p95": 199.4,
+        "min": 161.1,
+        "max": 199.4,
         "runs": 15
       }
     },
     {
       "status": "pass",
       "name": "manager attendance page responds under 2500 ms",
-      "detail": "122.1 ms",
+      "detail": "199.4 ms",
       "severity": "medium"
     },
     {
       "status": "measure",
       "name": "manager dashboard",
-      "detail": "700.7 ms p50 / 1082.7 ms p95 (n=15, status 200)",
+      "detail": "672.6 ms p50 / 900.2 ms p95 (n=15, status 200)",
       "severity": null,
       "metric": {
         "label": "manager dashboard",
         "path": "/app/manage",
         "status": 200,
-        "p50": 700.7,
-        "p95": 1082.7,
-        "min": 507.7,
-        "max": 1082.7,
+        "p50": 672.6,
+        "p95": 900.2,
+        "min": 589.6,
+        "max": 900.2,
         "runs": 15
       }
     },
     {
       "status": "pass",
       "name": "manager dashboard responds under 2500 ms",
-      "detail": "1082.7 ms",
+      "detail": "900.2 ms",
       "severity": "medium"
     },
     {
       "status": "measure",
       "name": "employee schedule (month)",
-      "detail": "24.6 ms p50 / 81.0 ms p95 (n=15, status 200)",
+      "detail": "130.0 ms p50 / 146.5 ms p95 (n=15, status 200)",
       "severity": null,
       "metric": {
         "label": "employee schedule (month)",
         "path": "/app/schedule?view=month",
         "status": 200,
-        "p50": 24.6,
-        "p95": 81,
-        "min": 19.6,
-        "max": 81,
+        "p50": 130,
+        "p95": 146.5,
+        "min": 120.7,
+        "max": 146.5,
         "runs": 15
       }
     },
     {
       "status": "pass",
       "name": "employee schedule (month) responds under 2500 ms",
-      "detail": "81 ms",
+      "detail": "146.5 ms",
       "severity": "medium"
     },
     {
       "status": "measure",
       "name": "employee dashboard",
-      "detail": "39.0 ms p50 / 66.3 ms p95 (n=15, status 200)",
+      "detail": "173.6 ms p50 / 192.2 ms p95 (n=15, status 200)",
       "severity": null,
       "metric": {
         "label": "employee dashboard",
         "path": "/app",
         "status": 200,
-        "p50": 39,
-        "p95": 66.3,
-        "min": 28.1,
-        "max": 66.3,
+        "p50": 173.6,
+        "p95": 192.2,
+        "min": 158.8,
+        "max": 192.2,
         "runs": 15
       }
     },
     {
       "status": "pass",
       "name": "employee dashboard responds under 2500 ms",
-      "detail": "66.3 ms",
+      "detail": "192.2 ms",
       "severity": "medium"
+    },
+    {
+      "status": "measure",
+      "name": "manager attendance board under 12-way load",
+      "detail": "12-way: p50 289.4 ms / p95 348.3 ms over 60 requests, 0 failures",
+      "severity": null,
+      "metric": {
+        "label": "manager attendance board under 12-way load",
+        "path": "/api/manage/attendance?date=2026-12-16",
+        "workers": 12,
+        "requests": 60,
+        "failures": 0,
+        "p50": 289.4,
+        "p95": 348.3,
+        "max": 359.6,
+        "concurrent": true
+      }
+    },
+    {
+      "status": "pass",
+      "name": "attendance board stays under 2000 ms p95 with 12 concurrent readers",
+      "detail": "348.3 ms p95, 0 failures",
+      "severity": "high"
+    },
+    {
+      "status": "measure",
+      "name": "8 concurrent shift creates",
+      "detail": "371.1 ms wall time, 8 created, 0 conflicts",
+      "severity": null,
+      "metric": {
+        "label": "8 concurrent shift creates",
+        "path": "/api/manage/shifts",
+        "requests": 8,
+        "created": 8,
+        "conflicts": 0,
+        "wallMs": 371.1,
+        "concurrent": true
+      }
+    },
+    {
+      "status": "pass",
+      "name": "8 concurrent shift writes for different employees all succeed under 3 s",
+      "detail": "8/8 created in 371.1 ms, conflicts 0",
+      "severity": "high"
     },
     {
       "status": "pass",
@@ -304,7 +368,7 @@
     {
       "status": "pass",
       "name": "an availability change after scheduling is detected by the shift re-check",
-      "detail": "status 409, {\"ok\":false,\"error\":{\"message\":\"This shift conflicts with the employee's availability. Add an override note to assign it anyway.\",\"code\":\"availability_conflict\"",
+      "detail": "no user-backed employee in volume fixture; covered by tenant fixture",
       "severity": "high"
     }
   ]

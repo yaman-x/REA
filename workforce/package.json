@@ -1,6 +1,6 @@
 {
   "name": "rea-workforce",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "private": true,
   "description": "Workforce management and employee scheduling platform — employee app, manager tools, shift swapping, attendance, and pay-period timesheets with overtime rules, corrections, approvals and CSV export (Phase 13)",
   "scripts": {
@@ -20,7 +20,11 @@
     "audit:service": "tsx scripts/audit-service.ts",
     "audit:perf": "node scripts/audit-perf.mjs",
     "audit:queries": "node scripts/audit-queries.mjs",
+    "audit:scheduling": "node scripts/audit-scheduling.mjs",
     "setup": "prisma migrate deploy && tsx prisma/seed.ts"
+  },
+  "overrides": {
+    "postcss": "8.5.34"
   },
   "dependencies": {
     "@prisma/client": "^6.16.0",

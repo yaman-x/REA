@@ -260,6 +260,100 @@ async function main() {
     check(metrics.status === 200 && metrics.p95 < 2500, `${label} responds under 2500 ms`, `${metrics.p95} ms`, "medium");
   }
 
+  console.log("\n=== latency under concurrent load ===");
+  {
+    async function concurrent(label, path, cookie, workers, rounds) {
+      const samples = [];
+      let failures = 0;
+      for (let round = 0; round < rounds; round += 1) {
+        const batch = await Promise.all(
+          Array.from({ length: workers }, async () => {
+            const started = performance.now();
+            const response = await fetch(`${BASE}${path}`, { headers: { Cookie: cookie }, redirect: "manual" });
+            await response.text();
+            if (response.status >= 500 || response.status !== 200) failures += 1;
+            return performance.now() - started;
+          }),
+        );
+        samples.push(...batch);
+      }
+      const p50 = percentile(samples, 50);
+      const p95 = percentile(samples, 95);
+      const metric = {
+        label,
+        path,
+        workers,
+        requests: samples.length,
+        failures,
+        p50: Number(p50.toFixed(1)),
+        p95: Number(p95.toFixed(1)),
+        max: Number(Math.max(...samples).toFixed(1)),
+      };
+      RESULTS.push({
+        status: "measure",
+        name: label,
+        detail: `${workers}-way: p50 ${p50.toFixed(1)} ms / p95 ${p95.toFixed(1)} ms over ${samples.length} requests, ${failures} failures`,
+        severity: null,
+        metric: { ...metric, concurrent: true },
+      });
+      console.log(`  [DATA] ${label}: ${workers}-way p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, failures ${failures} (n=${samples.length})`);
+      return metric;
+    }
+
+    const board = await concurrent("manager attendance board under 12-way load", `/api/manage/attendance?date=${volume.today}`, managerCookie, 12, 5);
+    check(
+      board.failures === 0 && board.p95 < 2000,
+      "attendance board stays under 2000 ms p95 with 12 concurrent readers",
+      `${board.p95} ms p95, ${board.failures} failures`,
+      "high",
+    );
+
+    const draft = await fetch(`${BASE}/api/manage/schedules`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: managerCookie },
+      body: JSON.stringify({ locationId: volume.location.id, weekStart: "2028-02-07" }),
+    }).then((row) => row.json());
+    const scheduleId = draft?.data?.id;
+    if (scheduleId) {
+      const started = performance.now();
+      const responses = await Promise.all(
+        volume.employees.slice(0, 8).map((employee, index) =>
+          fetch(`${BASE}/api/manage/shifts`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Cookie: managerCookie },
+            body: JSON.stringify({
+              scheduleId,
+              employeeId: employee.id,
+              startAt: `2028-02-0${(index % 5) + 1}T14:00:00.000Z`,
+              endAt: `2028-02-0${(index % 5) + 1}T22:00:00.000Z`,
+              breakMinutes: 30,
+            }),
+          }).then(async (row) => ({ status: row.status, text: await row.text() })),
+        ),
+      );
+      const elapsed = performance.now() - started;
+      const created = responses.filter((row) => row.status === 201).length;
+      const conflicts = responses.filter((row) => row.status === 409).length;
+      RESULTS.push({
+        status: "measure",
+        name: "8 concurrent shift creates",
+        detail: `${elapsed.toFixed(1)} ms wall time, ${created} created, ${conflicts} conflicts`,
+        severity: null,
+        metric: { label: "8 concurrent shift creates", path: "/api/manage/shifts", requests: responses.length, created, conflicts, wallMs: Number(elapsed.toFixed(1)), concurrent: true },
+      });
+      console.log(`  [DATA] 8 concurrent shift creates: ${elapsed.toFixed(1)} ms wall, ${created} created, ${conflicts} conflicts`);
+      check(
+        created === 8 && elapsed < 3000,
+        "8 concurrent shift writes for different employees all succeed under 3 s",
+        `${created}/8 created in ${elapsed.toFixed(1)} ms, conflicts ${conflicts}`,
+        "high",
+      );
+      await prisma.schedule.delete({ where: { id: scheduleId } }).catch(() => undefined);
+    } else {
+      check(false, "8 concurrent shift writes for different employees all succeed under 3 s", "draft schedule was not created", "high");
+    }
+  }
+
   console.log("\n=== pagination at volume ===");
   {
     const page1 = await fetch(`${BASE}/api/notifications?page=1`, { headers: { Cookie: workerCookie } }).then((row) => row.json());

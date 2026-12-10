@@ -1,0 +1,21 @@
+{
+  "measuredAt": "2026-12-10",
+  "browser": "Chromium (cloud browser) against the development server through the preview hostname",
+  "method": "Signed in as maya.chen@rea-demo.test, then loaded each page at each viewport and compared document.documentElement.scrollWidth with window.innerWidth, and listed elements whose box crossed the viewport edge.",
+  "summary": { "breakpoints": [1440, 768, 390], "pages": 4, "checks": 12, "pass": 12, "fail": 0 },
+  "results": [
+    { "width": 1440, "path": "/app", "h1": "Maya", "scrollWidth": 1425, "overflow": -15, "offenders": [] },
+    { "width": 1440, "path": "/app/schedule", "h1": "My Schedule", "scrollWidth": 1425, "overflow": -15, "offenders": [] },
+    { "width": 1440, "path": "/app/timesheets", "h1": "My timesheets", "scrollWidth": 1425, "overflow": -15, "offenders": [] },
+    { "width": 1440, "path": "/app/notifications", "h1": "Notifications", "scrollWidth": 1425, "overflow": -15, "offenders": [] },
+    { "width": 768, "path": "/app", "h1": "Maya", "scrollWidth": 753, "overflow": -15, "offenders": [] },
+    { "width": 768, "path": "/app/schedule", "h1": "My Schedule", "scrollWidth": 753, "overflow": -15, "offenders": [] },
+    { "width": 768, "path": "/app/timesheets", "h1": "My timesheets", "scrollWidth": 753, "overflow": -15, "offenders": [] },
+    { "width": 768, "path": "/app/notifications", "h1": "Notifications", "scrollWidth": 753, "overflow": -15, "offenders": [] },
+    { "width": 390, "path": "/app", "h1": "Maya", "scrollWidth": 375, "overflow": -15, "offenders": [] },
+    { "width": 390, "path": "/app/schedule", "h1": "My Schedule", "scrollWidth": 375, "overflow": -15, "offenders": [] },
+    { "width": 390, "path": "/app/timesheets", "h1": "My timesheets", "scrollWidth": 375, "overflow": -15, "offenders": [] },
+    { "width": 390, "path": "/app/notifications", "h1": "Notifications", "scrollWidth": 375, "overflow": -15, "offenders": [] }
+  ],
+  "note": "The -15 px difference is the desktop scrollbar. No element crossed the viewport edge on any page at any breakpoint."
+}
