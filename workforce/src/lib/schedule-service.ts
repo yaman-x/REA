@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client";
 import { ApiError } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { NOTIFICATION_TYPES, SHIFT_STATUSES, SWAP_EVENTS, SWAP_STATUSES } from "@/lib/domain";
-import { createNotification } from "@/lib/notifications";
+import { createNotification, createNotificationsBulk } from "@/lib/notifications";
 import { getSchedulingPolicy } from "@/lib/queries";
 import { decideShiftAssignment, evaluateShiftAvailability } from "@/lib/scheduling";
 import { businessDate, formatISODateMedium, isValidTimezone } from "@/lib/time";
@@ -440,25 +440,27 @@ export async function publishSchedule(input: { organizationId: string; scheduleI
       data: { publishedAt: now },
     });
 
-    let notifications = 0;
-    for (const shift of shifts) {
-      if (shift.startAt.getTime() < now.getTime()) continue;
-      const result = await createNotification(tx, {
-        organizationId: input.organizationId,
-        employeeId: shift.employeeId,
-        type: NOTIFICATION_TYPES.SCHEDULE_PUBLISHED,
-        title: "Schedule published",
-        body: `Your schedule is published. Next shift: ${shiftSummary({
-          businessDate: shift.businessDate,
-          locationName: shift.location.name,
-        })}.`,
-        href: "/app/schedule",
-        relatedEntityType: "SHIFT",
-        relatedEntityId: shift.id,
-        version: `publish:${schedule.id}:${shift.id}`,
-      });
-      if (result.created) notifications += 1;
-    }
+    // One batch instead of four queries per shift: a 4,000-shift week stays at
+    // a fixed query count rather than ~16,000.
+    const { created: notifications } = await createNotificationsBulk(
+      tx,
+      shifts
+        .filter((shift) => shift.startAt.getTime() >= now.getTime())
+        .map((shift) => ({
+          organizationId: input.organizationId,
+          employeeId: shift.employeeId,
+          type: NOTIFICATION_TYPES.SCHEDULE_PUBLISHED,
+          title: "Schedule published",
+          body: `Your schedule is published. Next shift: ${shiftSummary({
+            businessDate: shift.businessDate,
+            locationName: shift.location.name,
+          })}.`,
+          href: "/app/schedule",
+          relatedEntityType: "SHIFT",
+          relatedEntityId: shift.id,
+          version: `publish:${schedule.id}:${shift.id}`,
+        })),
+    );
 
     return { published: true, alreadyPublished: false, shifts: shifts.length, notifications };
   });
@@ -492,19 +494,21 @@ export async function cancelShift(input: { organizationId: string; shiftId: stri
       },
       select: { id: true },
     });
-    for (const request of openSwaps) {
-      await tx.shiftSwapRequest.update({
-        where: { id: request.id },
-        data: { status: SWAP_STATUSES.CANCELLED, completedAt: new Date() },
+    if (openSwaps.length > 0) {
+      // Two statements for the whole set, not two per swap request.
+      const completedAt = new Date();
+      await tx.shiftSwapRequest.updateMany({
+        where: { id: { in: openSwaps.map((row) => row.id) } },
+        data: { status: SWAP_STATUSES.CANCELLED, completedAt },
       });
-      await tx.shiftSwapEvent.create({
-        data: {
+      await tx.shiftSwapEvent.createMany({
+        data: openSwaps.map((request) => ({
           requestId: request.id,
           action: SWAP_EVENTS.CANCELLED,
           actorName: "System",
           actorRole: "SYSTEM",
           note: "The shift was cancelled.",
-        },
+        })),
       });
     }
 

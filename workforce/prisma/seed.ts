@@ -22,6 +22,28 @@ import { addDaysISO, businessDate, startOfWeekISO, zonedTimeToUtc } from "../src
 const prisma = new PrismaClient();
 const PASSWORD = "Employee123!";
 
+/**
+ * Demo data has known passwords. Refuse to run in production, and refuse any
+ * non-local database unless the operator explicitly allows it.
+ */
+function assertSeedAllowed(): void {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Refusing to seed: NODE_ENV=production. Demo accounts must never reach production.");
+  }
+  let host = "";
+  try {
+    host = new URL(process.env.DATABASE_URL ?? "").hostname;
+  } catch {
+    host = "";
+  }
+  const local = ["localhost", "127.0.0.1", "::1"].includes(host);
+  if (!local && process.env.SEED_ALLOW_REMOTE !== "1") {
+    throw new Error(
+      `Refusing to seed a non-local database (host: ${host || "unknown"}). Set SEED_ALLOW_REMOTE=1 only for a disposable test database.`,
+    );
+  }
+}
+
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
   const derived = scryptSync(password, salt, 64);
@@ -33,6 +55,7 @@ const DOWNTOWN_TZ = "America/New_York";
 const HARBOR_TZ = "America/Los_Angeles";
 
 async function main() {
+  assertSeedAllowed();
   console.log("Clearing existing data…");
   await prisma.session.deleteMany();
   await prisma.notificationDeliveryLog.deleteMany();

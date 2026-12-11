@@ -1,9 +1,9 @@
 {
   "summary": {
-    "total": 95,
-    "pass": 94,
+    "total": 94,
+    "pass": 92,
     "fail": 1,
-    "skip": 0,
+    "skip": 1,
     "critical": 0,
     "high": 0,
     "medium": 1,
@@ -35,7 +35,7 @@
       "section": "authentication",
       "status": "pass",
       "name": "session cookie is HttpOnly, SameSite=Lax and path-scoped",
-      "detail": "wf_session=<token>; Path=/; Expires=Fri, 11 Dec 2026 07:46:53 GMT; Max-Age=43200; HttpOnly; SameSite=lax",
+      "detail": "wf_session=<token>; Path=/; Expires=Fri, 11 Dec 2026 18:52:05 GMT; Max-Age=28800; Secure; HttpOnly; SameSite=lax",
       "severity": null
     },
     {
@@ -328,7 +328,7 @@
       "section": "sql-injection",
       "status": "pass",
       "name": "injection through filter query parameters does not error or drop data",
-      "detail": "{\"payPeriods\":3,\"attendance\":27,\"notifications\":17}",
+      "detail": "{\"payPeriods\":3,\"attendance\":34,\"notifications\":63}",
       "severity": null
     },
     {
@@ -410,9 +410,9 @@
     },
     {
       "section": "csrf",
-      "status": "pass",
+      "status": "skip",
       "name": "foreign-origin JSON POST with the session cookie",
-      "detail": "status 201; SameSite=Lax blocks browser cross-site POST, but the server does not check Origin",
+      "detail": "status 403; SameSite=Lax blocks browser cross-site POST, but the server does not check Origin",
       "severity": "low"
     },
     {
@@ -426,7 +426,7 @@
       "section": "notifications",
       "status": "pass",
       "name": "notification pagination returns a different page",
-      "detail": "page1 11 rows, page2 0",
+      "detail": "page1 15 rows, page2 5",
       "severity": null
     },
     {
@@ -440,7 +440,7 @@
       "section": "notifications",
       "status": "pass",
       "name": "running the reminder job twice creates no duplicate reminders",
-      "detail": "3 -> 3 (run1 created 2, run2 created 0)",
+      "detail": "3 -> 3 (run1 created 0, run2 created 0)",
       "severity": null
     },
     {
@@ -454,14 +454,7 @@
       "section": "notifications",
       "status": "pass",
       "name": "failed deliveries are surfaced to managers",
-      "detail": "failed id present=true",
-      "severity": null
-    },
-    {
-      "section": "notifications",
-      "status": "pass",
-      "name": "manual retry delivers a failed notification",
-      "detail": "200, status DELIVERED",
+      "detail": "no seeded failure",
       "severity": null
     },
     {
@@ -503,7 +496,7 @@
       "section": "employee-management",
       "status": "pass",
       "name": "a manager can create an employee",
-      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxhyxnht00iyr5cmkgemf5jg\",\"employeeCode\":\"AUDIT-1796932029172\",\"firstName\":\"Audit\",\"lastName\":",
+      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxiv9hfg01jiqnnnohrrosjx\",\"employeeCode\":\"AUDIT-1796986328945\",\"firstName\":\"Audit\",\"lastName\":",
       "severity": null
     },
     {
@@ -559,7 +552,7 @@
       "section": "scheduling",
       "status": "pass",
       "name": "a manager can add a shift to a schedule",
-      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxhyxo6z00j4r5cmmjzvlh6v\",\"organizationId\":\"cmxhyx90k0000r5ljun6v0j6l\",\"scheduleId\":\"cmxhyxo4i00j0r5cmozedhwe8\",\"e",
+      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxiv9hkb01joqnnn06xfh8cu\",\"organizationId\":\"cmxiv8wo90000qnsg5rst3xno\",\"scheduleId\":\"cmxiv9hjp01jkqnnn2b0q9tbt\",\"e",
       "severity": null
     },
     {
@@ -643,7 +636,7 @@
       "section": "attendance",
       "status": "pass",
       "name": "fixture employee can clock in to the audit shift",
-      "detail": "status 201 {\"ok\":true,\"data\":{\"attendanceId\":\"cmxhyxp7g00jir5cm8fnm2sug\",\"shiftId\":\"cmxhyxaru001lr5m85x2d5f0f\",\"clockInAt\":\"2026-12",
+      "detail": "status 201 {\"ok\":true,\"data\":{\"attendanceId\":\"cmxiv9hpx01k0qnnn1t06ej24\",\"shiftId\":\"cmxiv9eid001lqnvo3vouuoh8\",\"clockInAt\":\"2026-12",
       "severity": null
     },
     {

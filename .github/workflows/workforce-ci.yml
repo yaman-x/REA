@@ -1,0 +1,103 @@
+name: Workforce CI/CD
+
+# Hard gate: deploy never starts unless every verify step succeeds.
+# Add the staging environment as a deploy target before production:
+# this workflow currently deploys only to the production environment.
+
+on:
+  push:
+    branches: [main]
+    paths: ["workforce/**", ".github/workflows/workforce-ci.yml"]
+  pull_request:
+    paths: ["workforce/**", ".github/workflows/workforce-ci.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workforce-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build, migration check
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: workforce_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/workforce_test?schema=public
+      NEXT_TELEMETRY_DISABLED: "1"
+    defaults:
+      run:
+        working-directory: workforce
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: workforce/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Apply migrations to a fresh database
+        run: npm run db:migrate
+      - name: Unit and integration tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Migration dry-run (schema drift must be zero)
+        run: >-
+          npx prisma migrate diff
+          --from-url "$DATABASE_URL"
+          --to-schema-datamodel prisma/schema.prisma
+          --exit-code
+      - name: Migration lock-risk check
+        run: node scripts/migration-check.mjs --strict
+
+  deploy:
+    name: Migrate and deploy to production
+    needs: verify
+    if: github.ref == 'refs/heads/main' && vars.WORKFORCE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: workforce
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: workforce/package-lock.json
+      - run: npm ci
+
+      # Secrets come from the CI secret store only. Nothing is written to the repo.
+      - name: Apply production migrations
+        env:
+          DATABASE_URL: ${{ secrets.WORKFORCE_PRODUCTION_DATABASE_URL }}
+        run: |
+          test -n "$DATABASE_URL" || { echo "WORKFORCE_PRODUCTION_DATABASE_URL is not set"; exit 1; }
+          npx prisma migrate deploy
+
+      - name: Trigger host deploy
+        env:
+          HOOK: ${{ secrets.WORKFORCE_DEPLOY_HOOK_URL }}
+        run: |
+          test -n "$HOOK" || { echo "WORKFORCE_DEPLOY_HOOK_URL is not set"; exit 1; }
+          curl -fsS -X POST "$HOOK"

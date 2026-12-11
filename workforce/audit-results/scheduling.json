@@ -27,7 +27,7 @@
     {
       "status": "pass",
       "name": "a manager can create a published shift",
-      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxhyj46f00dfr52esal2cw5c\",\"organizationId\":\"cmxhyj3r40000r56rs8l85any\",\"scheduleId\":\"cmxhyj3rk000er56r9clskxyh\",\"employeeId\":\"cmxhyj3u",
+      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxiv9bek018cqnnnr2n93a0h\",\"organizationId\":\"cmxiv9auu0000qnugsfvwxpd5\",\"scheduleId\":\"cmxiv9avf000eqnugjnwf6nqz\",\"employeeId\":\"cmxiv9ay",
       "severity": "critical"
     },
     {
@@ -69,7 +69,7 @@
     {
       "status": "pass",
       "name": "two simultaneous writes of one shift create exactly one row",
-      "detail": "statuses 409/201, rows 1",
+      "detail": "statuses 201/409, rows 1",
       "severity": "critical"
     },
     {
@@ -87,7 +87,7 @@
     {
       "status": "pass",
       "name": "two edits from one revision cannot overwrite each other",
-      "detail": "statuses 409/200, revision 1 -> 2, note \"writer two\"",
+      "detail": "statuses 200/409, revision 1 -> 2, note \"writer one\"",
       "severity": "critical"
     },
     {
@@ -129,7 +129,7 @@
     {
       "status": "pass",
       "name": "a manager can create an employee",
-      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxhyj4kb00g8r52ennkncym2\",\"employeeCode\":\"NEW-1\",\"firstName\":\"Nora\",\"lastName\":\"New\",\"email\":\"nora.new@audit.test\"",
+      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxiv9bwz01ayqnnntcx4i1aj\",\"employeeCode\":\"NEW-1\",\"firstName\":\"Nora\",\"lastName\":\"New\",\"email\":\"nora.new@audit.test\"",
       "severity": "critical"
     },
     {

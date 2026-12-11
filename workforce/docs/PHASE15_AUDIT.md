@@ -258,6 +258,42 @@ employee timesheets 11, manager dashboard 26, attendance page 30, schedule 13,
 employee dashboard 39. Counts do not grow with row count — no N+1 on these
 paths.
 
+Query counts for the employee, schedule and shift endpoints added in the Phase
+15 follow-up, measured the same way at 200 employees and 4,000 shifts
+(`node scripts/audit-queries.mjs`; raw data `audit-results/queries.json`, SQL
+`audit-results/queries-detail.txt`):
+
+| Request | Queries |
+| --- | --- |
+| `GET /api/manage/employees` (10 rows) | 15 |
+| `GET /api/manage/employees` (100 rows) | 15 |
+| `GET /api/manage/employees/[id]` | 14 |
+| `GET /api/manage/employees/export` (200 rows CSV) | 11 |
+| `POST /api/manage/employees` | 10 |
+| `PATCH /api/manage/employees/[id]` | 11 |
+| `GET /api/manage/schedules` | 8 |
+| `POST /api/manage/schedules` | 12 |
+| `GET /api/manage/shifts` (2 shifts) | 12 |
+| `GET /api/manage/shifts` (1,000 shifts) | 12 |
+| `GET /api/manage/shifts/[id]` | 11 |
+| `POST /api/manage/shifts` | 27 |
+| `PATCH /api/manage/shifts/[id]` | 28 |
+| `POST /api/manage/schedules/[id]/publish` (4,000 shifts) | 18 |
+| `POST /api/manage/shifts/[id]/cancel` | 17 |
+
+Every request resolves the session through a nested include, which costs about
+seven to nine of these queries. List counts do not change with the number of
+rows (10 vs 100 employees: 15; 2 vs 1,000 shifts: 12). Write counts are fixed.
+
+One N+1 was found and fixed before the final measurement: schedule publish
+called `createNotification` once per shift (four queries each, about 16,000
+queries for a 4,000-shift week). It now uses `createNotificationsBulk`, which
+resolves recipients, claims dedup keys, reads back the winners and inserts the
+messages in five statements. The dedup unique index still allows exactly one
+winner per message under concurrent publishes. Re-measured: 18 queries for
+4,000 shifts and 4,000 notifications. The cancel path also cancels open swap
+requests in two statements instead of two per request.
+
 Pagination: 30 notifications return page 1 = 15, page 2 = 15, page 3 = 0,
 `total` 30, `pageCount` 2, no overlapping ids.
 
@@ -360,9 +396,6 @@ element crossing the viewport edge. Raw data: `audit-results/responsive.json`.
 
 **Still not measured:** a Lighthouse report (no Lighthouse binary in the
 sandbox); navigation timing and First Contentful Paint were recorded instead.
-Query counts for the new employee/schedule endpoints were not added to
-`audit-queries.mjs`; their write paths are single-statement plus one
-notification insert per shift.
 
 ## 6. Phase 16 dependencies
 

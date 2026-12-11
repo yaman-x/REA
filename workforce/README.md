@@ -74,6 +74,12 @@ npm run audit:service       # dedupe under 20 writers, retry policy, overtime/ro
 npm run audit:scheduling    # employee/shift APIs: double booking, publish and cancel races, lost update, tenant isolation
 npm run audit:perf          # 200 employees, 4000 shifts: p50/p95, 12-way concurrency, pages, pagination
 npm run audit:queries       # Prisma query counts per request (needs PRISMA_LOG_QUERY=1 on the server)
+
+# Production: configuration, deployment gate and health endpoint
+#   .env.production.example   every runtime variable
+#   GET /healthz              checks the database, 503 when unreachable
+#   docs/PHASE16_DEPLOYMENT.md  hosting, security, CI/CD, validation
+#   docs/RUNBOOK.md             backup, restore and incident steps
 ```
 
 The raw audit output is written to `audit-results/*.json`.

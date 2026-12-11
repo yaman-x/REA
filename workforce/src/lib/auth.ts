@@ -9,12 +9,12 @@ import { cache } from "react";
 
 import { prisma } from "@/lib/db";
 import { ROLES } from "@/lib/domain";
+import { sessionTtlHours } from "@/lib/env";
 import { businessDate } from "@/lib/time";
 
 const scryptAsync = promisify(scrypt);
 
 export const SESSION_COOKIE = "wf_session";
-const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 const SCRYPT_KEYLEN = 64;
 
 export async function hashPassword(password: string): Promise<string> {
@@ -36,13 +36,21 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+/**
+ * Opaque, database-backed sessions: the cookie holds a random 256-bit token and
+ * the database stores only its SHA-256 hash. There is no signing secret to
+ * rotate. To end every session at once, delete Session rows; to shorten the
+ * window, deploy a smaller SESSION_TTL_HOURS. Existing sessions keep their
+ * original expiry, so a TTL change never signs everyone out mid-day.
+ */
 export async function createSession(userId: string, userAgent?: string | null): Promise<string> {
+  const ttlMs = sessionTtlHours() * 60 * 60 * 1000;
   const token = randomBytes(32).toString("base64url");
   await prisma.session.create({
     data: {
       tokenHash: hashToken(token),
       userId,
-      expiresAt: new Date(Date.now() + SESSION_TTL_MS),
+      expiresAt: new Date(Date.now() + ttlMs),
       userAgent: userAgent?.slice(0, 200) ?? null,
     },
   });
@@ -52,7 +60,7 @@ export async function createSession(userId: string, userAgent?: string | null): 
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: SESSION_TTL_MS / 1000,
+    maxAge: Math.floor(ttlMs / 1000),
   });
   return token;
 }

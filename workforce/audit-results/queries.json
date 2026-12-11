@@ -1,0 +1,220 @@
+{
+  "maxQueries": 28,
+  "results": [
+    {
+      "label": "employees list, page 1, 10 rows",
+      "method": "GET",
+      "path": "/api/manage/employees?perPage=10",
+      "status": 200,
+      "queries": 15,
+      "ms": 76
+    },
+    {
+      "label": "employees list, page 1, 100 rows",
+      "method": "GET",
+      "path": "/api/manage/employees?perPage=100",
+      "status": 200,
+      "queries": 15,
+      "ms": 80
+    },
+    {
+      "label": "employee detail",
+      "method": "GET",
+      "path": "/api/manage/employees/cmxitcd03000tqng6s1p69rvi",
+      "status": 200,
+      "queries": 14,
+      "ms": 123.3
+    },
+    {
+      "label": "employees CSV export (200 rows)",
+      "method": "GET",
+      "path": "/api/manage/employees/export",
+      "status": 200,
+      "queries": 11,
+      "ms": 110
+    },
+    {
+      "label": "employee create",
+      "method": "POST",
+      "path": "/api/manage/employees",
+      "status": 201,
+      "queries": 10,
+      "ms": 64.8
+    },
+    {
+      "label": "employee edit",
+      "method": "PATCH",
+      "path": "/api/manage/employees/cmxitrpw00683qnxu8dhgdt66",
+      "status": 200,
+      "queries": 11,
+      "ms": 176.8
+    },
+    {
+      "label": "schedules list",
+      "method": "GET",
+      "path": "/api/manage/schedules",
+      "status": 200,
+      "queries": 8,
+      "ms": 81.3
+    },
+    {
+      "label": "shift list, 2 shifts",
+      "method": "GET",
+      "path": "/api/manage/shifts?scheduleId=cmxitrmd90001qnpiqf2779nr",
+      "status": 200,
+      "queries": 12,
+      "ms": 59.3
+    },
+    {
+      "label": "shift list, 1000 shifts",
+      "method": "GET",
+      "path": "/api/manage/shifts?scheduleId=cmxitcd3c006gqng6vpgl9vl7",
+      "status": 200,
+      "queries": 12,
+      "ms": 171.6
+    },
+    {
+      "label": "shift detail",
+      "method": "GET",
+      "path": "/api/manage/shifts/cmxitrmde0003qnpi8tvrzcq5",
+      "status": 200,
+      "queries": 11,
+      "ms": 109.8
+    },
+    {
+      "label": "schedule create",
+      "method": "POST",
+      "path": "/api/manage/schedules",
+      "status": 201,
+      "queries": 12,
+      "ms": 81.9
+    },
+    {
+      "label": "shift create",
+      "method": "POST",
+      "path": "/api/manage/shifts",
+      "status": 201,
+      "queries": 27,
+      "ms": 127.6
+    },
+    {
+      "label": "shift edit",
+      "method": "PATCH",
+      "path": "/api/manage/shifts/cmxitrmde0003qnpi8tvrzcq5",
+      "status": 200,
+      "queries": 28,
+      "ms": 348
+    },
+    {
+      "label": "schedule publish (4000 shifts)",
+      "method": "POST",
+      "path": "/api/manage/schedules/cmxitjtmc00b3qn0gm234c0mm/publish",
+      "status": 200,
+      "queries": 18,
+      "ms": 3894.3
+    },
+    {
+      "label": "shift cancel",
+      "method": "POST",
+      "path": "/api/manage/shifts/cmxitrmdh0005qnpiifzqr19f/cancel",
+      "status": 200,
+      "queries": 17,
+      "ms": 152.8
+    }
+  ],
+  "checks": [
+    {
+      "check": true,
+      "status": "pass",
+      "name": "employee list query count does not grow with page size",
+      "detail": "10 rows: 15, 100 rows: 15",
+      "severity": "high"
+    },
+    {
+      "check": true,
+      "status": "pass",
+      "name": "employee list stays under 20 queries",
+      "detail": "15 queries",
+      "severity": "medium"
+    },
+    {
+      "check": true,
+      "status": "pass",
+      "name": "employee CSV export stays under 20 queries",
+      "detail": "11 queries",
+      "severity": "medium"
+    },
+    {
+      "check": true,
+      "status": "pass",
+      "name": "shift list query count does not grow with the number of shifts",
+      "detail": "2 shifts: 12, 1000 shifts: 12",
+      "severity": "high"
+    },
+    {
+      "check": true,
+      "status": "pass",
+      "name": "shift list stays under 20 queries",
+      "detail": "12 queries",
+      "severity": "medium"
+    },
+    {
+      "check": true,
+      "status": "pass",
+      "name": "schedule publish does not issue one notification batch per shift",
+      "detail": "18 queries for 4000 shifts, 4000 notifications",
+      "severity": "high"
+    },
+    {
+      "check": true,
+      "status": "pass",
+      "name": "publish measured a full draft schedule",
+      "detail": "4000 shifts, 4000 notifications",
+      "severity": "medium"
+    },
+    {
+      "check": true,
+      "status": "pass",
+      "name": "employee create stays under 40 queries",
+      "detail": "10 queries",
+      "severity": "medium"
+    },
+    {
+      "check": true,
+      "status": "pass",
+      "name": "employee edit stays under 40 queries",
+      "detail": "11 queries",
+      "severity": "medium"
+    },
+    {
+      "check": true,
+      "status": "pass",
+      "name": "schedule create stays under 40 queries",
+      "detail": "12 queries",
+      "severity": "medium"
+    },
+    {
+      "check": true,
+      "status": "pass",
+      "name": "shift create stays under 40 queries",
+      "detail": "27 queries",
+      "severity": "medium"
+    },
+    {
+      "check": true,
+      "status": "pass",
+      "name": "shift edit stays under 40 queries",
+      "detail": "28 queries",
+      "severity": "medium"
+    },
+    {
+      "check": true,
+      "status": "pass",
+      "name": "shift cancel stays under 40 queries",
+      "detail": "17 queries",
+      "severity": "medium"
+    }
+  ],
+  "pass": 13,
+  "fail": 0
+}

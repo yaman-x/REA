@@ -933,6 +933,19 @@ async function main() {
     const schedule = await scheduleFor(employeeId);
     const startAt = new Date(Date.now() + startOffsetMinutes * 60_000);
     const endAt = new Date(startAt.getTime() + durationMinutes * 60_000);
+    // The seed can place an overnight shift around the current hour. The
+    // database forbids overlapping scheduled shifts, so close any seeded
+    // shift in this window before adding the fixture (no assertion depends on
+    // it staying scheduled).
+    await prisma.shift.updateMany({
+      where: {
+        employeeId,
+        status: "SCHEDULED",
+        startAt: { lt: endAt },
+        endAt: { gt: startAt },
+      },
+      data: { status: "CANCELLED", revision: { increment: 1 } },
+    });
     return prisma.shift.create({
       data: {
         organizationId: employee.organizationId,
@@ -949,6 +962,23 @@ async function main() {
         publishedAt: new Date(),
         revision: 1,
       },
+    });
+  }
+
+  // The seed opens a live session (with a break) for whoever is on shift when
+  // it runs. Close it so this fixture owns Maya's attendance state.
+  const openSessions = await prisma.attendanceRecord.findMany({
+    where: { employeeId: mayaEmployeeRow.id, clockOutAt: null },
+    select: { id: true },
+  });
+  for (const session of openSessions) {
+    await prisma.attendanceBreak.updateMany({
+      where: { attendanceId: session.id, endedAt: null },
+      data: { endedAt: new Date() },
+    });
+    await prisma.attendanceRecord.update({
+      where: { id: session.id },
+      data: { clockOutAt: new Date() },
     });
   }
 

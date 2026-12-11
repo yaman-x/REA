@@ -14,7 +14,7 @@
  *   scans) runs from `scripts/notify-worker.ts`, which is a plain DB-backed
  *   job. There is no queue library and no Redis.
  */
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import type { Prisma, PrismaClient } from "@prisma/client";
 
@@ -201,6 +201,113 @@ export async function createNotification(
   }
 
   return { created: true, notification };
+}
+
+/**
+ * Create many notifications in a fixed number of queries.
+ *
+ * The per-row `createNotification` costs four queries per message because each
+ * row looks up its recipient, claims its dedup key, inserts the message and
+ * links the key. Publishing a 4,000-shift schedule would issue ~16,000 queries.
+ * This helper does the same work with one query per phase:
+ *   1. resolve all recipients
+ *   2. load preferences for optional types
+ *   3. claim all dedup keys in one insert (unique index still picks one winner)
+ *   4. read back the keys this transaction won
+ *   5. insert the winning messages
+ * A loser of a dedup race creates no message, exactly like the per-row path.
+ */
+export async function createNotificationsBulk(
+  client: DbClient,
+  inputs: CreateNotificationInput[],
+): Promise<{ created: number }> {
+  if (inputs.length === 0) return { created: 0 };
+  const organizationIds = new Set(inputs.map((input) => input.organizationId));
+  if (organizationIds.size !== 1) {
+    throw new Error("createNotificationsBulk requires one organization per batch");
+  }
+  const organizationId = inputs[0].organizationId;
+
+  const employees = await client.employee.findMany({
+    where: { organizationId, id: { in: [...new Set(inputs.map((input) => input.employeeId))] } },
+    select: { id: true, userId: true },
+  });
+  const userByEmployee = new Map(employees.map((row) => [row.id, row.userId ?? row.id]));
+
+  const optionalUserIds = [
+    ...new Set(
+      inputs
+        .filter((input) => !CRITICAL_NOTIFICATION_TYPES.has(input.type))
+        .map((input) => userByEmployee.get(input.employeeId))
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const preferences =
+    optionalUserIds.length === 0
+      ? []
+      : await client.notificationPreference.findMany({
+          where: { userId: { in: optionalUserIds }, inAppEnabled: false },
+        });
+  const silenced = new Set(preferences.map((row) => `${row.userId}:${row.notificationType}`));
+
+  const planned = inputs.flatMap((input) => {
+    const recipientUserId = userByEmployee.get(input.employeeId);
+    if (!recipientUserId) return [];
+    if (silenced.has(`${recipientUserId}:${input.type}`)) return [];
+    const relatedEntityId = input.relatedEntityId ?? "";
+    const version = input.version ?? "1";
+    return [
+      {
+        input,
+        notificationId: randomUUID(),
+        recipientUserId,
+        relatedEntityId,
+        versionHash: dedupeVersionHash(input.type, relatedEntityId, version),
+        dedupe: input.dedupe !== false,
+      },
+    ];
+  });
+  if (planned.length === 0) return { created: 0 };
+
+  const deduped = planned.filter((row) => row.dedupe);
+  let winners = planned;
+  if (deduped.length > 0) {
+    await client.notificationDedupKey.createMany({
+      data: deduped.map((row) => ({
+        recipientUserId: row.recipientUserId,
+        type: row.input.type,
+        relatedEntityId: row.relatedEntityId,
+        versionHash: row.versionHash,
+        notificationId: row.notificationId,
+      })),
+      skipDuplicates: true,
+    });
+    const claimed = await client.notificationDedupKey.findMany({
+      where: { notificationId: { in: deduped.map((row) => row.notificationId) } },
+      select: { notificationId: true },
+    });
+    const claimedIds = new Set(claimed.map((row) => row.notificationId));
+    winners = planned.filter((row) => !row.dedupe || claimedIds.has(row.notificationId));
+  }
+  if (winners.length === 0) return { created: 0 };
+
+  const inserted = await client.notification.createMany({
+    data: winners.map((row) => ({
+      id: row.notificationId,
+      organizationId,
+      employeeId: row.input.employeeId,
+      type: row.input.type,
+      title: row.input.title,
+      body: row.input.body,
+      href: row.input.href ?? null,
+      payload: row.input.payload,
+      relatedEntityType: row.input.relatedEntityType ?? null,
+      relatedEntityId: row.input.relatedEntityId ?? null,
+      dedupeHash: row.dedupe ? row.versionHash : null,
+      deliveryStatus: "PENDING",
+    })),
+  });
+  return { created: inserted.count };
 }
 
 /** Notify every active manager/admin in the organization. */

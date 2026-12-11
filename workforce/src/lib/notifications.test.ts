@@ -22,7 +22,7 @@ describe("dedupe version hash", () => {
 
 describe("delivery retry policy", () => {
   it("retries with growing backoff and fails after the last attempt", () => {
-    let attempts = 0;
+    const attempts = 0;
     const first = nextDeliveryState(attempts, { ok: false, error: "write failed" });
     expect(first.status).toBe("PENDING");
     expect(first.attempts).toBe(1);

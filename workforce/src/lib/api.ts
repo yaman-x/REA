@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getSession, type EmployeeSession } from "@/lib/auth";
+import { logEvent, requestIdFrom } from "@/lib/log";
 import { isISODate } from "@/lib/time";
 
 export class ApiError extends Error {
@@ -91,7 +92,8 @@ export function jsonOk<T>(data: T, status = 200): NextResponse {
   return NextResponse.json({ ok: true, data }, { status });
 }
 
-export function jsonError(error: unknown): NextResponse {
+export function jsonError(error: unknown, requestId?: string): NextResponse {
+  const headers = requestId ? { "x-request-id": requestId } : undefined;
   if (error instanceof ApiError) {
     return NextResponse.json(
       {
@@ -103,25 +105,56 @@ export function jsonError(error: unknown): NextResponse {
           ...(error.details === undefined ? {} : { details: error.details }),
         },
       },
-      { status: error.status },
+      { status: error.status, headers },
     );
   }
-  console.error("[api] unhandled error", error);
+  // Do not log the object: Prisma errors can embed parameter values.
+  logEvent("error", "unhandled_error", {
+    requestId,
+    name: error instanceof Error ? error.name : "Unknown",
+    message: error instanceof Error ? error.message.slice(0, 300) : "Unknown error",
+  });
   return NextResponse.json(
     { ok: false, error: { message: "Something went wrong. Please try again.", code: "internal_error" } },
-    { status: 500 },
+    { status: 500, headers },
   );
 }
 
 export type ApiRoute<T extends unknown[]> = (...args: T) => Promise<NextResponse>;
 
-/** Wrap a route handler so thrown ApiErrors become structured JSON responses. */
+/**
+ * Wrap a route handler so thrown ApiErrors become structured JSON responses,
+ * every response carries a request id, and one JSON log line records the
+ * method, path, status and duration. The query string is never logged.
+ */
 export function withErrorHandling<Args extends unknown[]>(handler: (...args: Args) => Promise<NextResponse>) {
   return async (...args: Args): Promise<NextResponse> => {
+    const request = args[0] instanceof Request ? args[0] : null;
+    const requestId = requestIdFrom(request);
+    const started = performance.now();
+    const base = {
+      requestId,
+      method: request?.method ?? "UNKNOWN",
+      path: request ? new URL(request.url).pathname : undefined,
+    };
     try {
-      return await handler(...args);
+      const response = await handler(...args);
+      response.headers.set("x-request-id", requestId);
+      logEvent("info", "http_request", {
+        ...base,
+        status: response.status,
+        durationMs: Math.round(performance.now() - started),
+      });
+      return response;
     } catch (error) {
-      return jsonError(error);
+      const response = jsonError(error, requestId);
+      logEvent(error instanceof ApiError && error.status < 500 ? "warn" : "error", "http_request", {
+        ...base,
+        status: response.status,
+        durationMs: Math.round(performance.now() - started),
+        code: error instanceof ApiError ? error.code : "internal_error",
+      });
+      return response;
     }
   };
 }

@@ -21,7 +21,7 @@
     {
       "status": "pass",
       "name": "open give-away is created",
-      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxhy0adk00u9r5355lgnix20\",\"status\":\"PENDING\",\"requestType\":\"GIVE_AWAY\",\"message\":\"Offer posted",
+      "detail": "status 201 {\"ok\":true,\"data\":{\"id\":\"cmxiv9d4f01btqnnn209twuz9\",\"status\":\"PENDING\",\"requestType\":\"GIVE_AWAY\",\"message\":\"Offer posted",
       "severity": "high"
     },
     {
