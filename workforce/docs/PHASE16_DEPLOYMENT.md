@@ -98,23 +98,12 @@ any user, so it cannot add a second admin or touch existing data. Run it in the
 host's shell with the service `DATABASE_URL`, then sign in and add the real
 departments, positions and employees in the app.
 
-#### When the host gives you no shell (Render free tier)
+#### When the host gives you no shell
 
-The same account can be created from a browser, with the temporary `/setup`
-page and `POST /api/setup`. Both are inert unless `BOOTSTRAP_TOKEN` is set:
-
-1. In the host dashboard, add an environment variable `BOOTSTRAP_TOKEN` with a
-   random value of at least 16 characters. Redeploy so the service restarts.
-2. Open `https://<your-app>/setup`, paste the same token, and fill in the email,
-   your full name, and a password of at least 12 characters.
-3. Sign in at `/login`.
-4. Delete `BOOTSTRAP_TOKEN` in the dashboard. The page then says setup is turned
-   off, and the endpoint returns 404.
-
-The endpoint compares the token in constant time, limits failed attempts per
-IP, and refuses once any user exists. It never deletes anything. If you do not
-want the page to stay in the build, delete `src/app/setup` and
-`src/app/api/setup` after the first sign-in.
+Run the script where you can reach the service `DATABASE_URL`, for example a
+host shell or a one-off job. The Render free tier has neither, so an empty
+database on that plan needs a paid instance or a temporary local run against
+the production database.
 
 ### Logging
 
