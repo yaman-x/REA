@@ -78,6 +78,26 @@ no TLS. It is not in the example file and must never be set on a real host.
   original expiry, so nobody is logged out mid-shift. A future signed-token
   design should use a key id so two keys can be valid during rotation.
 
+### First account on an empty database
+
+The demo seed refuses to run in production, and the app has no public sign-up.
+Create the first account with the bootstrap script:
+
+```bash
+cd workforce
+BOOTSTRAP_EMAIL=you@company.com BOOTSTRAP_NAME="Maya Chen" npm run bootstrap:admin
+```
+
+It asks for the password (hidden, at least 12 characters) unless you set
+`BOOTSTRAP_PASSWORD`. Optional names: `BOOTSTRAP_ORG_NAME`,
+`BOOTSTRAP_ORG_TIMEZONE`, `BOOTSTRAP_LOCATION_NAME`.
+
+It creates one organization, one location, and an ADMIN user with the linked
+employee record that sign-in requires. It refuses to run when the database has
+any user, so it cannot add a second admin or touch existing data. Run it in the
+host's shell with the service `DATABASE_URL`, then sign in and add the real
+departments, positions and employees in the app.
+
 ### Logging
 
 - `src/lib/log.ts` writes one JSON object per line: `ts`, `level`, `event`, and

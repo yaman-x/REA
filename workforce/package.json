@@ -14,6 +14,7 @@
     "db:push": "prisma db push --skip-generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
+    "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
     "notify:run": "tsx scripts/notify-worker.ts",
     "audit:api": "node scripts/audit.mjs",
     "audit:concurrency": "node scripts/audit-concurrency.mjs",

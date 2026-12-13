@@ -28,6 +28,19 @@ type Envelope<T> =
       error: { message: string; code: string; fieldErrors?: Record<string, string>; details?: unknown };
     };
 
+/**
+ * True when the request is the sign-in call itself. A 401 there means "wrong
+ * email or password", not "your session expired", so the server message must
+ * reach the form unchanged.
+ */
+function isSignInRequest(url: string): boolean {
+  try {
+    return new URL(url, window.location.origin).pathname === "/api/auth/login";
+  } catch {
+    return false;
+  }
+}
+
 export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(url, {
     ...init,
@@ -47,9 +60,14 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
   }
 
   if (response.status === 401) {
-    const next = `${window.location.pathname}${window.location.search}`;
-    window.location.href = `/login?next=${encodeURIComponent(next)}`;
-    throw new ApiClientError("Your session has expired.", "unauthenticated", 401);
+    // Redirect only when a session was expected. On the sign-in screen, or for
+    // the sign-in request, fall through and show the server's own message.
+    const signIn = isSignInRequest(url) || window.location.pathname === "/login";
+    if (!signIn) {
+      const next = `${window.location.pathname}${window.location.search}`;
+      window.location.href = `/login?next=${encodeURIComponent(next)}`;
+      throw new ApiClientError("Your session has expired.", "unauthenticated", 401);
+    }
   }
 
   if (!response.ok || !payload || payload.ok === false) {
